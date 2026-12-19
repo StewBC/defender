@@ -49,14 +49,6 @@ Open **Defender.app** in the `src/` folder.
 
 Copy the whole app in File Viewer. All-time scores are stored in `Defender.app/defender.hi`, so keep the package writable and back up this file before replacing the app. Today's scores reset each time you launch.
 
-To bring forward a score table from the previous download, quit the game. With the old `defplay/` folder and the newly extracted app in the same directory, run this command there before playing.
-
-```sh
-cp -i defplay/defender.hi Defender.app/
-```
-
-For an older `defender.scores` file, copy it into the app under that name. The game reads it if `defender.hi` is absent and saves new entries to `defender.hi`.
-
 ## Building in Previous
 
 Copy `src/` into the host's shared folder. If the guest mounts it at `/Net/nfs`, run these commands in the guest.
