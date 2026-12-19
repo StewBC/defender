@@ -23,7 +23,7 @@ gzip -dc defplay.tgz | tar xf -
 
 In File Viewer, double-click the **Defender.app** ship icon. The game opens directly without a Terminal window. You can move the app as one item or drag its icon to the Dock.
 
-Keep the app writable. It saves all-time scores in `Defender.app/defender.hi`. If you're upgrading from the old `defplay/` folder, [copy your scores](docs/compiling.md#moving-or-upgrading-the-game) before playing.
+Keep the app writable. It saves all-time scores in `Defender.app/defender.hi`.
 
 ## Build from source
 
