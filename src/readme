@@ -1,0 +1,39 @@
+Defender for NeXTSTEP 3.3
+
+Copy the source archive to a writable directory on a NeXT disk.
+Unpack it there to preserve the lowercase DOS 8.3 source names.
+
+    gzip -dc defender.tgz | tar xf -
+    cd src
+
+Build in this directory on a NeXT with the developer tools and headers
+installed. The makefile uses cc, the Application Kit, Sound Kit and
+the NeXT and system shared libraries. It embeds ship.tif as the
+application icon using icon.hdr and copies all 18 sounds into the app.
+
+    make
+
+Double-click the Defender.app ship icon in File Viewer. The game opens
+directly without a Terminal window. To use a Workspace shell instead:
+
+    ./Defender.app/Defender
+    ./Defender.app/Defender -level 2
+
+Press 1 or 2 during the introduction to start a one- or two-player game.
+The optional -level argument starts one player immediately.
+
+    A / Z    Climb / dive
+    O        Thrust
+    I        Reverse
+    Space    Fire
+    P        Smart bomb
+    Q        Hyperspace
+
+Use A and Z to choose initials and Space to confirm each letter.
+Close the window to quit.
+
+Move or copy Defender.app as one item. Keep the package writable.
+All-time scores live in Defender.app/defender.hi. To import older scores,
+copy defender.hi (or the legacy defender.scores) into the package before
+playing. The game reads defender.scores only when defender.hi is absent.
+For a full rebuild, run make clean and then make. Saved scores survive.

@@ -1,0 +1,31 @@
+# Local project experiments and learning environment
+/proof/
+
+# Publish only the standalone build guide
+/docs/*
+!/docs/compiling.md
+
+# Archives published through GitHub Releases and the unpacked game
+/defender.tgz
+/defplay.tgz
+
+# Local editor settings and macOS filesystem metadata
+/.vscode/
+.DS_Store
+._*
+
+# Compiler and debugger output
+*.o
+*.dSYM/
+build/
+/src/defender
+/src/Defender.app/
+/Defender.app/
+
+# Local high scores
+defender.hi
+defender.scores
+
+# Benchmark output
+/phase*.log
+/phase*.raw
