@@ -58,7 +58,7 @@ To skip the introduction and start a one-player game on a specific level, run `.
 
 The port was developed and tested in Previous emulating a monochrome NeXTstation N1100 with a 25 MHz 68040 and 32 MB of RAM. See the [build notes](docs/compiling.md) for the NeXTSTEP toolchain and instructions for building in Previous.
 
-I tested the earlier standalone game on my real N1100 NeXT system. The new application package was tested in Previous.
+I compiled and tested the game on my real N1100 NeXT system.
 
 Stefan Wessels
 Dec 18, 2026
