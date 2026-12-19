@@ -60,6 +60,6 @@ The port was developed and tested in Previous emulating a monochrome NeXTstation
 
 I compiled and tested the game on my real N1100 NeXT system.
 
-Stefan Wessels
-Dec 18, 2026
-swessels@email.com
+Stefan Wessels  
+Dec 18, 2026  
+swessels@email.com  
