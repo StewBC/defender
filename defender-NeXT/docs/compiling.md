@@ -9,7 +9,7 @@ Install the NeXTSTEP 3.3 developer tools for Motorola 68k, including the C and O
 From the repository root in a Workspace Terminal, run
 
 ```sh
-cd src
+cd defender-NeXT/src
 make
 ```
 

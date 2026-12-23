@@ -1,10 +1,10 @@
 # Defender for NeXTSTEP 3.3
 
-This is a NeXTSTEP port of my [2014 Cocoa version](https://github.com/StewBC/defender), a tribute to the Williams arcade game *Defender*. It runs in a 768 × 480 window using the four shades of gray on a monochrome NeXTstation.
+This is a NeXTSTEP port of my [2014 Cocoa version](../defender-OSX/), a tribute to the Williams arcade game *Defender*. It runs in a 768 × 480 window using the four shades of gray on a monochrome NeXTstation.
 
 ## Choose a download
 
-Choose one archive from **Releases**.
+Choose one archive from the [NeXTSTEP releases](https://github.com/StewBC/defender-NeXT/releases).
 
 | Archive | Use it to | Contents |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ cd src
 make
 ```
 
-Double-click **Defender.app** in the `src/` folder. If you already have the repository on the NeXT, start with `cd src` from the repository root. For a fresh build, run `make clean` before `make`. Saved scores survive a clean build.
+Double-click **Defender.app** in the `src/` folder. If you already have the repository on the NeXT, start with `cd defender-NeXT/src` from the repository root. For a fresh build, run `make clean` before `make`. Saved scores survive a clean build.
 
 ## Controls
 
