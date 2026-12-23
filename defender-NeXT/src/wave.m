@@ -40,6 +40,7 @@
 /* A chain of five Pod releases and a bomb can cover 67 enemies plus
  * Baiters before the first ten-tick burst expires. */
 #define BURSTS 96
+#define LANDER_JITTER 25
 #define LW 21
 #define HW 9
 #define HEIGHT 24
@@ -482,11 +483,14 @@ static void fire(float x,float y) { fire_at(x,y,sy,SFX_LANDERSHOOT); }
         break;
     case PATROL:
         if (!jitter--) {
-            /* The Cocoa ternary evaluates to a one-pixel shift. */
-            altitude+=roll(2) ? 1 : -1;
+            float top=world_field_h()-HEIGHT;
+            altitude+=roll(2*LANDER_JITTER+1)-LANDER_JITTER;
+            if (altitude<0) altitude=0;
+            if (altitude>top) altitude=top;
             jitter=30+roll(150);
         }
-        if (fabs(altitude-y)>3) y+=altitude>y ? 3 : -3;
+        d=altitude-y;
+        y+=fabs(d)<=3 ? d : (d>0 ? 3 : -3);
         x=wrap(x+dx);
         if (pause) { pause--; break; }
         for (i=0;i<PEOPLE;i++) {
@@ -1222,7 +1226,7 @@ int wave_laser(float left, float right, float y, int direction)
     if (right>FIELD_WIDTH) right=FIELD_WIDTH;
     if (left>=right) return 0;
     for (i=0;i<count+PEOPLE;i++) {
-        float x, bottom;
+        float x, bottom, distance;
         int w,hgt=HEIGHT;
         if (i<count) {
             Enemy *e=fleet[i];
@@ -1237,10 +1241,10 @@ int wave_laser(float left, float right, float y, int direction)
         if (y>=bottom+hgt || y+PLAYER_SCALE<=bottom) continue;
         x=delta(x-world_draw_x());
         if (x+w*0.5<=left || x-w*0.5>=right) continue;
-        if (i<count && fleet[i]->kind==MAP_BOMBER)
-            x=delta(fleet[i]->x-world_draw_x());
-        if (direction*x<best) {
-            best=direction*x;
+        /* Rank the first edge along the beam, including Bomber pose offsets. */
+        distance=(direction>0 ? x-left : right-x)-w*0.5f;
+        if (distance<best) {
+            best=distance;
             victim=i;
         }
     }
