@@ -12,7 +12,7 @@
 \*---------------------------------------------------------------------------*/
 @interface WCGrndExpFX : WCEffect
 
-@property (nonatomic, copy)		NSMutableArray	*particles;
+@property (nonatomic, strong)		NSMutableArray	*particles;
 
 - (void)fadeEffect;
 - (void)animateAndDrawEffect:(UInt32)frameCounter;

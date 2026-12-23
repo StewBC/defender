@@ -41,6 +41,7 @@
 - (void)addHost:(WCAISprite*)aHost
 {
 	theHost = aHost;
+	height = 0;
 	self.state = HUMAN_STATE_CAUGHT;
 }
 

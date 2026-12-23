@@ -21,7 +21,7 @@
 \*---------------------------------------------------------------------------*/
 @interface WCSoundManager : NSObject<NSSoundDelegate>
 
-@property (nonatomic, copy)		NSMutableArray		*sounds;
+@property (nonatomic, strong)	NSMutableArray		*sounds;
 @property (nonatomic, retain)	NSSound				*playing;
 
 + (WCSoundManager *) soundManager;

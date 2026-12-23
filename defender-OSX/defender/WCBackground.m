@@ -59,6 +59,8 @@
 		stripWidth = WCGlobals.globalsManager.fieldSize.width / STARS_NUM_STRIPS;
 		stripIndex = (UInt32*)malloc(sizeof(UInt32) * STARS_NUM_STRIPS);
 		groundPoints = (NSPoint*)malloc(sizeof(NSPoint)*STARS_NUM_STRIPS);
+		if(!stars || !stripIndex || !groundPoints)
+			return nil;
 		numStrips = STARS_NUM_STRIPS;
 
 		colors = [NSMutableArray array];
@@ -82,15 +84,19 @@
 }
 
 /*---------------------------------------------------------------------------*/
+- (void)dealloc
+{
+	free(stars);
+	free(stripIndex);
+	free(groundPoints);
+}
+
+/*---------------------------------------------------------------------------*/
 int starCmp(const void *a, const void *b)
 {
-	WCStar *lhs = (WCStar *)a;
-	WCStar *rhs = (WCStar *)b;
-	
-	if (lhs->frame.origin.x > rhs->frame.origin.x)
-		return 1;
-	else
-		return -1;
+	const WCStar *lhs = a;
+	const WCStar *rhs = b;
+	return (lhs->frame.origin.x > rhs->frame.origin.x) - (lhs->frame.origin.x < rhs->frame.origin.x);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -119,15 +125,19 @@ int starCmp(const void *a, const void *b)
 /*---------------------------------------------------------------------------*/
 - (CGFloat)getGroundHeightAtX:(CGFloat)xPos
 {
-	int32_t gi = xPos / stripWidth;
-	if(gi >= numStrips)
-		gi = 0;
+	CGFloat fieldWidth = WCGlobals.globalsManager.fieldSize.width;
+	if(xPos < 0.0 || xPos >= fieldWidth)
+	{
+		xPos = fmod(xPos, fieldWidth);
+		if(xPos < 0.0)
+			xPos += fieldWidth;
+	}
 
+	UInt32 gi = MIN((UInt32)(xPos / stripWidth), numStrips - 1);
 	NSPoint p0 = groundPoints[gi];
-	if(++gi == numStrips)
-		gi = 0;
-
-	NSPoint p1 = groundPoints[gi];
+	NSPoint p1 = groundPoints[(gi + 1) % numStrips];
+	if(gi == numStrips - 1)
+		p1.x = fieldWidth;
 	
 	CGFloat x = xPos - p0.x;
 	return ((p1.y - p0.y)/(p1.x-p0.x))*x + p0.y;
@@ -162,14 +172,13 @@ int starCmp(const void *a, const void *b)
 	
 	qsort(stars, STARS_NUM_STARS, sizeof(WCStar), starCmp);
 	
-	w = 0;
-	for(int j=0, i=0; i < STARS_NUM_STARS; ++i)
+	// Empty strips share the next star's index, or the end of the array.
+	UInt32 i = 0;
+	for(UInt32 j = 0; j < STARS_NUM_STRIPS; ++j)
 	{
-		if(stars[i].frame.origin.x > w)
-		{
-			stripIndex[j++] = i;
-			w += stripWidth;
-		}
+		while(i < STARS_NUM_STARS && stars[i].frame.origin.x < j * stripWidth)
+			++i;
+		stripIndex[j] = i;
 	}
 }
 

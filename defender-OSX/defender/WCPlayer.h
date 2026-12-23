@@ -33,8 +33,8 @@ enum
 @property (nonatomic, retain)	WCSprite		*thrustSprite;
 @property (nonatomic, retain)	WCSprite		*idleSprite;
 @property (nonatomic)			WCSprite		*renderSprite;
-@property (nonatomic, copy)		NSMutableArray	*lasers;
-@property (nonatomic, copy)		NSMutableArray	*theCargo;
+@property (nonatomic, strong)	NSMutableArray	*lasers;
+@property (nonatomic, strong)	NSMutableArray	*theCargo;
 @property						NSRect			worldRect;
 @property						CGFloat			thrust;
 @property						CGFloat			targetVelocity;

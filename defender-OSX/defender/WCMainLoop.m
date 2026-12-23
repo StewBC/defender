@@ -61,6 +61,13 @@ enum
 const char fontChars[] = " !.\'0123456789:=?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const UInt32 numFontChars = sizeof(fontChars) / sizeof(fontChars[0]) - 1; // Trailing zero
 
+// Move a hit box to the copy of the world nearest the ship or beam.
+static NSRect rectNearX(NSRect rect, CGFloat x, CGFloat fieldWidth)
+{
+	rect.origin.x += round((x - NSMidX(rect)) / fieldWidth) * fieldWidth;
+	return rect;
+}
+
 /*---------------------------------------------------------------------------*\
 \*---------------------------------------------------------------------------*/
 @implementation WCMainLoop
@@ -131,7 +138,7 @@ const UInt32 numFontChars = sizeof(fontChars) / sizeof(fontChars[0]) - 1; // Tra
 			continue;
 		
 		UInt32 AiisA = [anAi isA];
-		NSRect aiRect = anAi.colRect;
+		NSRect aiRect = rectNearX(anAi.colRect, NSMidX(playerRect), fw);
 		if(NSIntersectsRect(playerRect, aiRect))
 		{
 			if(AiisA == DB_HUMAN)
@@ -164,19 +171,29 @@ const UInt32 numFontChars = sizeof(fontChars) / sizeof(fontChars[0]) - 1; // Tra
 				}
 			}
 		}
-		
-		if(AiisA == DB_BULLET || AiisA == DB_BOMB)
-			continue;
-		
-		for(WCLaser *aLaser in WCGlobals.globalsManager.thePlayer.lasers)
+	}
+
+	// The first edge along the beam wins even when the beam crosses X = 0.
+	for(WCLaser *aLaser in WCGlobals.globalsManager.thePlayer.lasers)
+	{
+		NSRect beam = aLaser.worldRect;
+		CGFloat nearest = CGFLOAT_MAX;
+		for(WCAISprite *anAi in WCGlobals.globalsManager.theAIs.aiList)
 		{
-			if(NSIntersectsRect(aiRect, aLaser.worldRect) || (aLaser.wrapsField && NSIntersectsRect(aiRect, aLaser.wrapRect)))
+			UInt32 type = [anAi isA];
+			if(anAi.entryEffect || type == DB_BULLET || type == DB_BOMB)
+				continue;
+
+			NSRect aiRect = rectNearX(anAi.colRect, NSMidX(beam), fw);
+			if(!NSIntersectsRect(aiRect, beam))
+				continue;
+
+			CGFloat distance = aLaser.direction > 0.0 ? NSMinX(aiRect) - NSMinX(beam) : NSMaxX(beam) - NSMaxX(aiRect);
+			if(distance < nearest)
 			{
-				if(!aLaser.target || fabs(playerRect.origin.x - anAi.worldPosition.x) < fabs(playerRect.origin.x - aLaser.target.worldPosition.x))
-				{
-					aLaser.target = anAi;
-					laserHit = YES;
-				}
+				nearest = distance;
+				aLaser.target = anAi;
+				laserHit = YES;
 			}
 		}
 	}
@@ -353,21 +370,17 @@ const UInt32 numFontChars = sizeof(fontChars) / sizeof(fontChars[0]) - 1; // Tra
 /*---------------------------------------------------------------------------*/
 - (void)initialsToScores:(WCHighScore*)scoreTable
 {
-	int i;
-	
-	for(i=NUM_HIGH_SCORES-2; i>=0 ; --i)
+	UInt32 score = WCGlobals.globalsManager.score;
+	int i = NUM_HIGH_SCORES - 1;
+	while(i > 0 && scoreTable[i-1].score <= score)
 	{
-		if(scoreTable[i].score > WCGlobals.globalsManager.score)
-			break;
-	}
-	
-	for(int j=NUM_HIGH_SCORES-1; j>i; --j)
-	{
-		memcpy(&scoreTable[j], &scoreTable[j-1], sizeof(scoreTable[0]));
+		scoreTable[i] = scoreTable[i-1];
+		--i;
 	}
 
-	scoreTable[i+1].score = WCGlobals.globalsManager.score;
-	memcpy(scoreTable[i+1].initials, initials, 3);
+	scoreTable[i].score = score;
+	memcpy(scoreTable[i].initials, initials, sizeof(initials));
+	scoreTable[i].initials[sizeof(initials)] = '\0';
 }
 /*---------------------------------------------------------------------------*/
 - (void)runPrefs
@@ -606,6 +619,10 @@ const UInt32 numFontChars = sizeof(fontChars) / sizeof(fontChars[0]) - 1; // Tra
 /*---------------------------------------------------------------------------*/
 - (void)mainLoop:(NSTimer *)timer
 {
+	// AppKit can skip a draw between ticks. Keep only the newest frame.
+	for(NSMutableArray *layer in WCSpriteManager.spriteManager.renderQueue)
+		[layer removeAllObjects];
+
 	if(WCGlobals.globalsManager.prefsActive)
 		[self runPrefs];
 	else if(WCGlobals.globalsManager.thePlayer.hyperActive)

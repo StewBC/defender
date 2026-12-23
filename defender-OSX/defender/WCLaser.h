@@ -20,14 +20,13 @@
 {
 	WCSprite			*beam[LASER_COMPONENTS];
 	CGFloat				width[LASER_COMPONENTS];
+	NSRect				screenRect;
 }
 
 @property						UInt32		state;
 @property						CGFloat		direction;
 @property						UInt32		colorIndex;
-@property						NSRect		worldRect;
-@property						NSRect		wrapRect;
-@property						BOOL		wrapsField;
+@property (readonly)			NSRect		worldRect;
 @property (nonatomic, retain)	WCAISprite	*target;
 
 - (id)initWithPosition:(NSPoint)aPoint direction:(CGFloat)aDirection andColorIndex:(UInt32)aColorIndex;

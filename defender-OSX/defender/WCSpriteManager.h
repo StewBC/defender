@@ -86,10 +86,10 @@ enum
 \*---------------------------------------------------------------------------*/
 @interface WCSpriteManager : NSObject
 
-@property (nonatomic, copy) NSMutableArray		*globalGFX;
-@property (nonatomic, copy) NSMutableArray		*levelGFX;
-@property (nonatomic, copy) NSMutableArray		*renderQueue;
-@property (nonatomic, copy) NSMutableArray		*spriteQueue;
+@property (nonatomic, strong) NSMutableArray		*globalGFX;
+@property (nonatomic, strong) NSMutableArray		*levelGFX;
+@property (nonatomic, strong) NSMutableArray		*renderQueue;
+@property (nonatomic, strong) NSMutableArray		*spriteQueue;
 
 +(WCSpriteManager *) spriteManager;
 + (int)loadWithArray:(const NSArray *)loadArray inGlobal:(const BOOL)global;

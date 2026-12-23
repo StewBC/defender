@@ -89,6 +89,11 @@ const UInt32 g_keyMapDef[] =
 
 /*---------------------------------------------------------------------------*/
 @implementation WCInputManager
+{
+	NSMutableDictionary<NSValue *, NSNumber *> *deviceStates;
+	NSValue *rawKeyDevice;
+	NSValue *rawJoyDevice;
+}
 
 @synthesize keyState;
 @synthesize hidManager;
@@ -105,77 +110,108 @@ const UInt32 g_keyMapDef[] =
 }
 
 /*---------------------------------------------------------------------------*/
-//void inputDeviceAdded(void* inContext, IOReturn inResult, void* inSender, IOHIDDeviceRef device)
-//{
-//	NSLog(@"inputDevice was plugged in");
-//}
-
-/*---------------------------------------------------------------------------*/
-//void inputDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, IOHIDDeviceRef device)
-//{
-//	NSLog(@"inputDevice was unplugged");
-//}
-
-/*---------------------------------------------------------------------------*/
-void inputDeviceAction(void* inContext, IOReturn inResult, void* inSender, IOHIDValueRef value)
+- (void)updateKeyState
 {
-	IOHIDElementRef elem = IOHIDValueGetElement(value);
-	uint32_t page = IOHIDElementGetUsagePage(elem);
-	uint32_t code = IOHIDElementGetUsage(elem);
-	long state = IOHIDValueGetIntegerValue(value);
+	// A release or disconnect must not cancel a control held on another device.
+	UInt32 combined = 0;
+	for(NSValue *device in deviceStates)
+		combined |= deviceStates[device].unsignedIntValue;
+	keyState = combined;
+}
+
+/*---------------------------------------------------------------------------*/
+- (void)removeDevice:(NSValue *)device
+{
+	[deviceStates removeObjectForKey:device];
+	if([device isEqual:rawKeyDevice])
+	{
+		rawKeyDevice = nil;
+		rawKeyCode = UINT32_MAX;
+	}
+	if([device isEqual:rawJoyDevice])
+	{
+		rawJoyDevice = nil;
+		rawJoyCode = (WCJoyMap){0};
+	}
+	[self updateKeyState];
+}
+
+/*---------------------------------------------------------------------------*/
+- (void)updateDevice:(NSValue *)device page:(uint32_t)page code:(uint32_t)code state:(long)state
+{
+	UInt32 previous = deviceStates[device].unsignedIntValue;
+	UInt32 buttons = previous;
 	if(page == kHIDPage_KeyboardOrKeypad)
 	{
 		if(code >= 0x04 && code <= 0xe7)
 		{
-			if(state)
-				WCInputManager.inputManager.rawKeyCode = code;
-			else
-				WCInputManager.inputManager.rawKeyCode = -1;
+			rawKeyDevice = device;
+			rawKeyCode = state ? code : UINT32_MAX;
 		}
-		for(int i = 0; i < g_numKeys; ++i)
+		for(UInt32 i = 0; i < g_numKeys; ++i)
 		{
 			if(code == g_keyMap[i])
 			{
-				UInt32 keyCode = INPUT_SET_BIT(i);
 				if(state)
-					WCInputManager.inputManager.keyState |= keyCode;
+					buttons |= INPUT_SET_BIT(i);
 				else
-					WCInputManager.inputManager.keyState &= ~keyCode;
+					buttons &= ~INPUT_SET_BIT(i);
 			}
 		}
 	}
 	else if(page == kHIDPage_GenericDesktop || page == kHIDPage_Button)
 	{
-		WCJoyMap raw = { page, code, state};
+		if(page == kHIDPage_GenericDesktop && state > -16384 && state < 16384)
+			state = 0;
+		rawJoyDevice = device;
+		rawJoyCode = (WCJoyMap){page, code, state};
 
-		if(page == kHIDPage_GenericDesktop)
+		// A reversal can arrive without a neutral sample. Update both directions.
+		for(UInt32 i = 0; i < g_numJoyCntrls; ++i)
 		{
-			if(labs(state) < 16384)
-				state = 0;
-			raw.value = state;
-		}
-
-		WCInputManager.inputManager.rawJoyCode = raw;
-		
-		for(int i = 0; i < g_numJoyCntrls; ++i)
-		{
-			if(page == g_joyMap[i].page && code == g_joyMap[i].code && g_joyMap[i].value * state >= 0)
-			{
-				UInt32 keyCode = INPUT_SET_BIT(i);
-				if(state)
-					WCInputManager.inputManager.keyState |= keyCode;
-				else
-					WCInputManager.inputManager.keyState &= ~keyCode;
-			}
+			WCJoyMap mapping = g_joyMap[i];
+			if(page != mapping.page || code != mapping.code)
+				continue;
+			if((state > 0 && mapping.value > 0) || (state < 0 && mapping.value < 0))
+				buttons |= INPUT_SET_BIT(i);
+			else
+				buttons &= ~INPUT_SET_BIT(i);
 		}
 	}
+	if(buttons != previous)
+	{
+		deviceStates[device] = @(buttons);
+		[self updateKeyState];
+	}
+}
+
+/*---------------------------------------------------------------------------*/
+static void inputDeviceRemoved(void *context, IOReturn result, void *sender, IOHIDDeviceRef device)
+{
+	WCInputManager *manager = (__bridge WCInputManager *)context;
+	[manager removeDevice:[NSValue valueWithPointer:device]];
+}
+
+/*---------------------------------------------------------------------------*/
+static void inputDeviceAction(void *context, IOReturn result, void *sender, IOHIDValueRef value)
+{
+	WCInputManager *manager = (__bridge WCInputManager *)context;
+	IOHIDElementRef elem = IOHIDValueGetElement(value);
+	[manager updateDevice:[NSValue valueWithPointer:IOHIDElementGetDevice(elem)]
+					 page:IOHIDElementGetUsagePage(elem)
+					 code:IOHIDElementGetUsage(elem)
+					state:IOHIDValueGetIntegerValue(value)];
 }
 
 /*---------------------------------------------------------------------------*/
 - (id)init {
 	if (self = [super init])
 	{
+		deviceStates = [NSMutableDictionary dictionary];
+		rawKeyCode = UINT32_MAX;
 		hidManager = IOHIDManagerCreate( kCFAllocatorDefault, kIOHIDOptionsTypeNone);
+		if(!hidManager)
+			return nil;
 		
 		NSArray *criteria = [NSArray arrayWithObjects:
 							 [NSDictionary dictionaryWithObjectsAndKeys:
@@ -189,13 +225,22 @@ void inputDeviceAction(void* inContext, IOReturn inResult, void* inSender, IOHID
 							 nil];
 		
 		IOHIDManagerSetDeviceMatchingMultiple(hidManager, (__bridge void*)criteria);
-//		IOHIDManagerRegisterDeviceMatchingCallback(hidManager, inputDeviceAdded, (__bridge void*)self);
-//		IOHIDManagerRegisterDeviceRemovalCallback(hidManager, inputDeviceRemoved, (__bridge void*)self);
+		IOHIDManagerRegisterDeviceRemovalCallback(hidManager, inputDeviceRemoved, (__bridge void*)self);
 		IOHIDManagerScheduleWithRunLoop(hidManager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
 		IOHIDManagerOpen(hidManager, kIOHIDOptionsTypeNone);
 		IOHIDManagerRegisterInputValueCallback(hidManager, inputDeviceAction, (__bridge void*)self);
 	}
 	return self;
+}
+
+- (void)dealloc
+{
+	if(hidManager)
+	{
+		IOHIDManagerUnscheduleFromRunLoop(hidManager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
+		IOHIDManagerClose(hidManager, kIOHIDOptionsTypeNone);
+		CFRelease(hidManager);
+	}
 }
 
 @end

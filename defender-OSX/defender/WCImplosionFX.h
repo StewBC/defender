@@ -12,7 +12,7 @@
 \*---------------------------------------------------------------------------*/
 @interface WCImplosionFX : WCEffect
 
-@property (nonatomic, copy)		NSMutableArray	*particles;
+@property (nonatomic, strong)		NSMutableArray	*particles;
 
 - (id)initAt:(NSPoint)aPoint withTimeToLive:(int)ttl andTemplateIdx:(int)tIdx;
 - (void)fadeEffect;

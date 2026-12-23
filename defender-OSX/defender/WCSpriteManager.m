@@ -16,6 +16,11 @@
 @synthesize numFrames;
 @synthesize frameIndicies;
 
+- (void)dealloc
+{
+	free(frameIndicies);
+}
+
 @end
 
 /*---------------------------------------------------------------------------*\
@@ -28,6 +33,12 @@
 @synthesize frameData;
 @synthesize numAnims;
 @synthesize animations;
+
+/*---------------------------------------------------------------------------*/
+- (void)dealloc
+{
+	free(frameData);
+}
 
 /*---------------------------------------------------------------------------*/
 - (WCSpriteAnim *)findAnimByName:(NSString*)aName
@@ -89,7 +100,6 @@
 - (id)copyWithZone:(NSZone *)zone
 {
 	WCSpriteCmd *copy = [super copyWithZone:zone];
-	[super copyWithZone:zone];
 	copy.command = self.command;
 	
 	return copy;
@@ -157,6 +167,8 @@
 			{
 				index = 0;
 				spriteData.frameData = (NSRect*)malloc(sizeof(NSRect) * spriteData.numFrames);
+				if(!spriteData.frameData)
+					return 0;
 				for(NSString *rectString in frames)
 				{
 					NSRect aRect = NSRectFromString(rectString);
@@ -180,6 +192,8 @@
 					if(spriteAnim.numFrames)
 					{
 						spriteAnim.frameIndicies = (UInt32*)malloc(sizeof(UInt32)*spriteAnim.numFrames);
+						if(!spriteAnim.frameIndicies)
+							return 0;
 						for(index=0; index < spriteAnim.numFrames; ++index)
 						{
 							spriteAnim.frameIndicies[index] = (UInt32)[[animFrames objectAtIndex:index] integerValue];

@@ -120,30 +120,17 @@ const int numLanderFrames = sizeof(landerAnimSeq) / sizeof(landerAnimSeq[0]);
 				if(!timerCounter--)
 				{
 					NSPoint d = destination;
-					CGFloat oh = self.srcRect.size.height;
-					CGFloat fh = WCGlobals.globalsManager.fieldSize.height - oh;
-					CGFloat jitter = arc4random_uniform(LANDER_JITTER_AMOUNT) * arc4random_uniform(2) ? -1.0 : 1.0;
-					if(jitter > 0.0 && d.y + jitter < fh)
-					{
-						d.y += jitter;
-						speed.y = LANDER_SPEED;
-						self.speed = speed;
-					}
-					else if(d.y > oh - jitter)
-					{
-						d.y += jitter;
-						speed.y = -LANDER_SPEED;
-						self.speed = speed;
-					}
+					CGFloat halfHeight = self.colRect.size.height / 2.0;
+					CGFloat jitter = (CGFloat)arc4random_uniform(2 * LANDER_JITTER_AMOUNT + 1) - LANDER_JITTER_AMOUNT;
+					d.y = MAX(halfHeight, MIN(d.y + jitter, WCGlobals.globalsManager.fieldSize.height - halfHeight));
 					destination = d;
 
 					timerCounter = arc4random_uniform(LANDER_JITTER_INTERVAL) + GAME_SECONDS(1.0);
 				}
 
 				worldPoint.x += self.speed.x;
-				CGFloat yd = fabs(destination.y - worldPoint.y);
-				if(yd > LANDER_SPEED)
-					worldPoint.y += self.speed.y;
+				CGFloat dy = destination.y - worldPoint.y;
+				worldPoint.y += MAX(-LANDER_SPEED, MIN(dy, LANDER_SPEED));
 				
 				if(!waitCounter)
 				{
@@ -159,6 +146,7 @@ const int numLanderFrames = sizeof(landerAnimSeq) / sizeof(landerAnimSeq[0]);
 								[aHuman addHost:self];
 								[self addCargo:aHuman];
 								self.state = LANDER_STATE_HUMAN_SELECTED;
+								break;
 							}
 							else
 								waitCounter = 2 * aHuman.colRect.size.width;

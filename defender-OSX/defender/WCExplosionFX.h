@@ -16,7 +16,7 @@
 	UInt32	colChangeTimer;
 }
 
-@property (nonatomic, copy)		NSMutableArray	*particles;
+@property (nonatomic, strong)		NSMutableArray	*particles;
 
 - (id)initAt:(NSPoint)aPoint withTimeToLive:(UInt32)ttl andTemplateIdx:(UInt32)tIdx;
 - (void)fadeEffect;

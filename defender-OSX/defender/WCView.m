@@ -53,6 +53,7 @@
 		[self loadInputConf];
 
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(windowWillClose:) name:NSWindowWillCloseNotification object:self.window];
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applicationWillTerminate:) name:NSApplicationWillTerminateNotification object:NSApp];
 
 		[NSTimer scheduledTimerWithTimeInterval:1.0/GAME_FPS target:theMainLoop selector:@selector(mainLoop:) userInfo:Nil repeats:YES];
 	}
@@ -68,56 +69,26 @@
 - (NSURL*)appSupportURL
 {
 	NSFileManager *fileManager = [NSFileManager defaultManager];
+	NSURL *base = [[fileManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+	NSURL *directory = [base URLByAppendingPathComponent:[NSBundle mainBundle].bundleIdentifier isDirectory:YES];
 	NSError *error = nil;
-	NSURL *supportUrl = nil;
-	
-	NSArray *urls = [fileManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask];
-	NSString *bundleURL = [[NSBundle mainBundle] bundleIdentifier];
-	
-	for(NSURL *aSupportURL in urls)
+	if(!directory || ![fileManager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:&error])
 	{
-		NSArray *supportDirURLs = [[NSFileManager defaultManager]
-								   contentsOfDirectoryAtURL:aSupportURL
-								   includingPropertiesForKeys:nil
-								   options:(NSDirectoryEnumerationSkipsSubdirectoryDescendants |
-								   NSDirectoryEnumerationSkipsPackageDescendants |
-								   NSDirectoryEnumerationSkipsHiddenFiles)
-								   error:&error];
-		
-		for(NSURL *aURL in supportDirURLs)
-		{
-			if(NSOrderedSame == [[[aURL path] lastPathComponent] compare:bundleURL options:NSLiteralSearch])
-			{
-				supportUrl = aURL;
-				break;
-			}
-		}
-		if(supportUrl)
-			break;
+		NSLog(@"Cannot create Defender support directory: %@", error);
+		return nil;
 	}
-	
-	if(!supportUrl)
-	{
-		for(NSURL *aSupportURL in urls)
-		{
-			supportUrl = [NSURL URLWithString:bundleURL relativeToURL:aSupportURL];
-			if([fileManager createDirectoryAtPath:[supportUrl path] withIntermediateDirectories:NO attributes:NULL error:&error])
-				break;
-			else
-				supportUrl = Nil;
-		}
-	}
-	
-	return supportUrl ;
+	return directory;
 }
 
 /*---------------------------------------------------------------------------*/
 - (void)loadScores
 {
 	NSURL *supportURL = [self appSupportURL];
-	NSURL *scoresURL = [NSURL URLWithString:DB_STRINGS[DB_SCORETABLE] relativeToURL:supportURL];
+	NSURL *scoresURL = [supportURL URLByAppendingPathComponent:DB_STRINGS[DB_SCORETABLE]];
 	scoresURL = [scoresURL URLByAppendingPathExtension:@"plist"];
 
+	if(!scoresURL)
+		return;
 	NSDictionary *scoresDict = [NSDictionary dictionaryWithContentsOfURL:scoresURL];
 	if(scoresDict)
 	{
@@ -139,7 +110,7 @@
 	NSURL *supportURL = [self appSupportURL];
 	if(supportURL)
 	{
-		NSURL *scoresURL = [NSURL URLWithString:DB_STRINGS[DB_SCORETABLE] relativeToURL:supportURL];
+		NSURL *scoresURL = [supportURL URLByAppendingPathComponent:DB_STRINGS[DB_SCORETABLE]];
 		scoresURL = [scoresURL URLByAppendingPathExtension:@"plist"];
 		
 		WCHighScore *ahs = WCGlobals.globalsManager.allTimeHighScores;
@@ -149,7 +120,8 @@
 			[scoresDict setObject:[NSString stringWithFormat:@"%.3s",ahs[i].initials] forKey:[NSString stringWithFormat:@"Name%d",i]];
 			[scoresDict setObject:[NSString stringWithFormat:@"%d",ahs[i].score] forKey:[NSString stringWithFormat:@"Score%d",i]];
 		}
-		[scoresDict writeToURL:scoresURL atomically:NO];
+		if(![scoresDict writeToURL:scoresURL atomically:YES])
+			NSLog(@"Cannot save %@", scoresURL);
 	}
 }
 
@@ -157,9 +129,11 @@
 - (void)loadInputConf
 {
 	NSURL *supportURL = [self appSupportURL];
-	NSURL *inputURL = [NSURL URLWithString:DB_STRINGS[DB_CONFIG] relativeToURL:supportURL];
+	NSURL *inputURL = [supportURL URLByAppendingPathComponent:DB_STRINGS[DB_CONFIG]];
 	inputURL = [inputURL URLByAppendingPathExtension:@"plist"];
 	
+	if(!inputURL)
+		return;
 	NSDictionary *inputDict = [NSDictionary dictionaryWithContentsOfURL:inputURL];
 	if(inputDict)
 	{
@@ -190,7 +164,7 @@
 	NSURL *supportURL = [self appSupportURL];
 	if(supportURL)
 	{
-		NSURL *inputURL = [NSURL URLWithString:DB_STRINGS[DB_CONFIG] relativeToURL:supportURL];
+		NSURL *inputURL = [supportURL URLByAppendingPathComponent:DB_STRINGS[DB_CONFIG]];
 		inputURL = [inputURL URLByAppendingPathExtension:@"plist"];
 		
 		UInt32 *kmp = g_keyMap;
@@ -209,16 +183,23 @@
 			[inputDict setObject:[NSString stringWithFormat:@"%d",jmp[i].page] forKey:[NSString stringWithFormat:@"joyP%d",i]];
 			[inputDict setObject:[NSString stringWithFormat:@"%ld",jmp[i].value] forKey:[NSString stringWithFormat:@"joyV%d",i]];
 		}
-		[inputDict writeToURL:inputURL atomically:NO];
+		if(![inputDict writeToURL:inputURL atomically:YES])
+			NSLog(@"Cannot save %@", inputURL);
 	}
 }
 
 /*---------------------------------------------------------------------------*/
 - (void)windowWillClose:(NSNotification *)notification
 {
+	[NSApp terminate:self];
+}
+
+/*---------------------------------------------------------------------------*/
+- (void)applicationWillTerminate:(NSNotification *)notification
+{
+	// Both closing the game window and choosing Quit reach this notification.
 	[self saveScores];
 	[self saveInputConf];
-	[NSApp terminate:self];
 }
 
 /*---------------------------------------------------------------------------*/
@@ -251,10 +232,11 @@
 //	startTime = endTime;
 //	[WCTextout printAtX:8 atY:WCGlobals.globalsManager.viewSize.height-8.0 theString:[NSString stringWithFormat:@"FPS: %2.f",1.0/elapsed] atScale:2.0 inFont:WCCOLOR_CYAN orAttribs:Nil];
 
-	// Scale for full-screen
+	// The dirty rectangle only limits which part of the scene AppKit redraws.
+	NSSize viewSize = self.bounds.size;
 	NSSize viewScale;
-	viewScale.width = dirtyRect.size.width / sceneRect.size.width;
-	viewScale.height = dirtyRect.size.height / sceneRect.size.height;
+	viewScale.width = viewSize.width / sceneRect.size.width;
+	viewScale.height = viewSize.height / sceneRect.size.height;
 	if(viewScale.width != 1.0 || viewScale.height != 1.0)
 	{
 		xform = [NSAffineTransform transform];

@@ -37,7 +37,7 @@
 \*---------------------------------------------------------------------------*/
 @interface WCEffects : NSObject
 
-@property (nonatomic, copy)	NSMutableArray	*effectsList;
+@property (nonatomic, strong)	NSMutableArray	*effectsList;
 
 - (void)removeAllEffects;
 - (void)addEffect:(WCEffect*)anEffect;

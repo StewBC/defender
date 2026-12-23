@@ -1,7 +1,3 @@
-0.   Modern macOS
-
-To make this game work, make sure the defender.app that was built is added to System Settings -> Privacy & Security -> Input Monitoring or the keyboard (and thus game) simply will not work.
-
 I.   Introduction
 
 I have been wanting to create a 2D sprite game for OS X for some time.  A few weeks ago, I created WCSpritemanager and the drawRect function in WCView.  This was enough to make it so I can make a game.

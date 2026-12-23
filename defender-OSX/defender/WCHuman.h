@@ -24,7 +24,7 @@ enum
 \*---------------------------------------------------------------------------*/
 @interface WCHuman : WCAISprite
 
-@property (nonatomic, retain, setter=addHost:)	WCAISprite		*theHost;
+@property (nonatomic, weak, setter=addHost:)	WCAISprite		*theHost;
 @property						NSPoint			desiredPosition;
 @property						UInt32			frame;
 @property						UInt32			height;

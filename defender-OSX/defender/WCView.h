@@ -16,7 +16,7 @@
 
 @property						NSRect			sceneRect;
 @property (nonatomic, retain)	WCMainLoop		*theMainLoop;
-@property (nonatomic, copy)		NSMutableArray	*spriteCmdStack;
+@property (nonatomic, strong)	NSMutableArray	*spriteCmdStack;
 
 - (void)awakeFromNib;
 - (IBAction)showPrefs:(id)sender;

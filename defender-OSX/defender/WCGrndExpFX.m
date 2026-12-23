@@ -32,6 +32,7 @@
 	if(self = [super initWithTimeToLive:ttl])
 	{
 		NSSize viewSize = WCGlobals.globalsManager.viewSize;
+		CGFloat worldX = self.worldPoint.x;
 		NSPoint aPoint = NSZeroPoint;
 		UInt32 length = viewSize.width / GROUND_PARTICLE_WIDTH;
 		
@@ -44,7 +45,7 @@
 		{
 			WCParticleSprite *aGroundSprite = [WCSpriteManager makeSpriteClass:[WCParticleSprite class] fromImage:DB_STRINGS[DB_SPRITES_PNG] forAnim:DB_STRINGS[DB_COLORS]];
 
-			aPoint.y = [WCGlobals.globalsManager.theBackground getGroundHeightAtX:aPoint.x];
+			aPoint.y = [WCGlobals.globalsManager.theBackground getGroundHeightAtX:worldX + aPoint.x];
 			
 			aGroundSprite.position = aPoint;
 			aGroundSprite.scale = NSMakePoint(GROUND_PARTICLE_SCALE_X*SPRITE_SCALE, GROUND_PARTICLE_SCALE_Y*SPRITE_SCALE);
@@ -82,11 +83,9 @@
 		NSPoint aSpeed = aSprite.speed;
 		
 		aPoint.y += aSpeed.y;
-		aPoint.x += aSpeed.x - worldDelta.x;
+		aPoint.x = fmod(aPoint.x + aSpeed.x - worldDelta.x, viewSize.width);
 		if(aPoint.x < 0.0)
 			aPoint.x += viewSize.width;
-		else if(aPoint.x > viewSize.width)
-			aPoint.x -= viewSize.width;
 
 		aSprite.position = aPoint;
 		aSprite.rotation += arc4random_uniform(100) / 10.0;

@@ -17,9 +17,9 @@
 \*---------------------------------------------------------------------------*/
 @interface WCDemo : NSObject
 
-@property (nonatomic, copy)		NSMutableArray	*render;
-@property (nonatomic, copy)		NSMutableArray	*labels;
-@property (nonatomic, copy)		NSMutableArray	*renderLabels;
+@property (nonatomic, strong)	NSMutableArray	*render;
+@property (nonatomic, strong)	NSMutableArray	*labels;
+@property (nonatomic, strong)	NSMutableArray	*renderLabels;
 @property (nonatomic, retain)	WCDAISprite		*player;
 @property (nonatomic, retain)	WCDAISprite		*human;
 @property (nonatomic, retain)	WCDAISprite		*lander;

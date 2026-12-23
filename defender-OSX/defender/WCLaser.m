@@ -41,9 +41,6 @@ CGFloat scale[LASER_STATES][LASER_COMPONENTS] =
 @synthesize state;
 @synthesize direction;
 @synthesize colorIndex;
-@synthesize worldRect;
-@synthesize wrapRect;
-@synthesize wrapsField;
 @synthesize target;
 
 /*---------------------------------------------------------------------------*/
@@ -80,9 +77,22 @@ CGFloat scale[LASER_STATES][LASER_COMPONENTS] =
 		beam[2].scale = NSMakePoint(direction*scale[0][2], SPRITE_SCALE);
 		beam[3].scale = NSMakePoint(direction*scale[0][3]*2.0, SPRITE_SCALE);
 		
-		worldRect = NSMakeRect(0.0, beam[3].position.y, 0.0, beam[3].srcRect.size.height);
+		screenRect = NSMakeRect(0.0, beam[3].position.y, 0.0, beam[3].srcRect.size.height);
 	}
 	return self;
+}
+
+/*---------------------------------------------------------------------------*/
+- (NSRect)worldRect
+{
+	// The camera finishes scrolling after the laser moves. Keep the beam
+	// contiguous across the seam and use the current camera at collision time.
+	CGFloat fw = WCGlobals.globalsManager.fieldSize.width;
+	NSRect rect = screenRect;
+	rect.origin.x = fmod(rect.origin.x + WCGlobals.globalsManager.drawPoint.x, fw);
+	if(rect.origin.x < 0.0)
+		rect.origin.x += fw;
+	return rect;
 }
 
 /*---------------------------------------------------------------------------*/
@@ -118,31 +128,10 @@ CGFloat scale[LASER_STATES][LASER_COMPONENTS] =
 		[WCSpriteManager renderSprite:beam[2] onLayer:RENDER_LAYER_AI withCopy:NO];
 		[WCSpriteManager renderSprite:beam[3] onLayer:RENDER_LAYER_AI withCopy:NO];
 
-		NSSize fs = WCGlobals.globalsManager.fieldSize;
-		worldRect.origin.x = WCGlobals.globalsManager.drawPoint.x + beam[0].position.x;
-		worldRect.size.width = (beam[3].position.x + width[3]) - beam[0].position.x;
-		
-		// Normalize the worldRect
-		if(direction<0.0)
-		{
-			worldRect.origin.x += worldRect.size.width;
-			worldRect.size.width = -worldRect.size.width;
-		}
-		
-		if(worldRect.origin.x > fs.width)
-			worldRect.origin.x -= fs.width;
-		
-		if(NSMaxX(worldRect) > fs.width)
-		{
-			wrapRect = NSMakeRect(fs.width, 0.0, fs.width, fs.height);
-			wrapRect = NSIntersectionRect(wrapRect, worldRect);
-			wrapRect.origin.x = 0.0;
-			wrapsField = YES;
-		}
-		else
-		{
-			wrapsField = NO;
-		}
+		CGFloat start = beam[0].position.x;
+		CGFloat end = beam[3].position.x + width[3];
+		screenRect.origin.x = MIN(start, end);
+		screenRect.size.width = fabs(end - start);
 		
 		return YES;
 	}

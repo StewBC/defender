@@ -37,10 +37,16 @@
 		scoreString = aString;
 		
 		strLen = (UInt32)[scoreString length];
-		stringAttribs = malloc(sizeof(WCTextAttr)*strLen);
+		if(!strLen)
+			return self;
+
+		size_t byteCount = sizeof(*stringAttribs) * strLen;
+		stringAttribs = malloc(byteCount);
+		if(!stringAttribs)
+			return nil;
 		if(aAttribs)
 		{
-			memcpy(stringAttribs, aAttribs, strLen);
+			memcpy(stringAttribs, aAttribs, byteCount);
 		}
 		else
 		{

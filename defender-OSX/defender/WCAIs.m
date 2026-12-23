@@ -46,7 +46,8 @@ enum
 @synthesize fixupList;
 @synthesize aiState;
 @synthesize nextWaveTime;
-@synthesize madeMutants;
+@synthesize madeInitialGroup;
+@synthesize numMutantsToSpawn;
 @synthesize numLandersToSpawn;
 @synthesize numLandersSpawned;
 @synthesize lastKillTimer;
@@ -89,7 +90,9 @@ enum
 	aiState = AISTATE_LEVEL_INIT;
 	numLandersSpawned = 0;
 	numLandersToSpawn = WCGlobals.globalsManager.numLanders;
-	madeMutants = NO;
+	// Planet loss can turn pending Landers into live Mutants before the first group.
+	numMutantsToSpawn = WCGlobals.globalsManager.numMutants;
+	madeInitialGroup = NO;
 	WCGlobals.globalsManager.hasScored = NO;
 }
 
@@ -116,6 +119,17 @@ enum
 			[humansList addObject:aHuman];
 		}
 	}
+}
+
+/*---------------------------------------------------------------------------*/
+- (void)addEnemy:(WCAISprite*)enemy at:(NSPoint)worldPoint
+{
+	enemy.worldRect = enemy.srcRect;
+	enemy.worldPosition = worldPoint;
+	enemy.scale = NSMakePoint(SPRITE_SCALE, SPRITE_SCALE);
+	enemy.entryEffect = [[WCImplosionFX alloc] initAt:enemy.position withTimeToLive:GAME_SECONDS(0.75) andTemplateIdx:[enemy isA]];
+	[WCGlobals.globalsManager.theEffects addEffect:enemy.entryEffect];
+	[aiList addObject:enemy];
 }
 
 /*---------------------------------------------------------------------------*/
@@ -155,21 +169,13 @@ enum
 					}
 					if(!inOther)
 					{
-						anAi.worldRect = worldRect;
+						[self addEnemy:anAi at:worldRect.origin];
 						break;
 					}
 				}
 			} while(1);
 			if([WCGlobals WCPointInView:anAi.worldPosition])
 				needsAudio = YES;
-			anAi.scale = NSMakePoint(SPRITE_SCALE, SPRITE_SCALE);
-			NSPoint effectPoint = anAi.worldRect.origin;
-			effectPoint.x -= WCGlobals.globalsManager.drawPoint.x;
-			WCEffect *effect = [[WCImplosionFX alloc] initAt:effectPoint withTimeToLive:GAME_SECONDS(0.75) andTemplateIdx:animIdx];
-			[WCGlobals.globalsManager.theEffects addEffect:effect];
-			anAi.entryEffect = effect;
-
-			[aiList addObject:anAi];
 		}
 	}
 	return needsAudio;
@@ -222,13 +228,7 @@ enum
 			func = 1 - func;
 			
 			aBomber.speed = speed;
-			aBomber.scale = NSMakePoint(SPRITE_SCALE, SPRITE_SCALE);
-			NSPoint effectPoint = aBomber.worldRect.origin;
-			effectPoint.x -= WCGlobals.globalsManager.drawPoint.x;
-			WCEffect *effect = [[WCImplosionFX alloc] initAt:effectPoint withTimeToLive:GAME_SECONDS(0.75) andTemplateIdx:animIdx];
-			[WCGlobals.globalsManager.theEffects addEffect:effect];
-			aBomber.entryEffect = effect;
-			[aiList addObject:aBomber];
+			[self addEnemy:aBomber at:aBomber.worldPosition];
 			
 			if(!(number % 3))
 			{
@@ -276,6 +276,10 @@ enum
 			switch(AiisA)
 			{
 				case DB_BAITER:
+					// Baiters score without counting toward the wave or delaying the next Baiter.
+					[WCGlobals.globalsManager addToScore:DB_SCORES[AiisA]];
+					break;
+
 				case DB_HUMAN:
 				case DB_BOMB:
 				case DB_BULLET:
@@ -424,10 +428,10 @@ enum
 				if(!nextWaveTime--)
 				{
 					BOOL needsAudio = NO;
-					if(!madeMutants)
+					if(!madeInitialGroup)
 					{
-						if(WCGlobals.globalsManager.numMutants)
-							needsAudio |= [self create:WCGlobals.globalsManager.numMutants ofClass:[WCMutant class] forAnimIdx:DB_MUTANT];
+						if(numMutantsToSpawn)
+							needsAudio |= [self create:numMutantsToSpawn ofClass:[WCMutant class] forAnimIdx:DB_MUTANT];
 
 						if(WCGlobals.globalsManager.numBombers)
 							[self create:WCGlobals.globalsManager.numBombers bombersForAnimIdx:DB_BOMBER];
@@ -438,7 +442,7 @@ enum
 						if(WCGlobals.globalsManager.numSwarmers)
 							needsAudio |= [self create:WCGlobals.globalsManager.numSwarmers ofClass:[WCSwarmer class] forAnimIdx:DB_SWARMER];
 
-						madeMutants = YES;
+						madeInitialGroup = YES;
 					}
 
 					if(numLandersSpawned < numLandersToSpawn)
@@ -457,12 +461,16 @@ enum
 				
 				if(!lastKillTimer--)
 				{
-					[self create:1 ofClass:[WCBaiter class] forAnimIdx:DB_BAITER];
-					WCBaiter *aBaiter = [aiList lastObject];
-					NSPoint worldPos = WCGlobals.globalsManager.thePlayer.worldPosition;
-					worldPos.x += WCGlobals.globalsManager.thePlayer.scale.x > 0.0 ? WCGlobals.globalsManager.viewSize.width / 2.0 : -WCGlobals.globalsManager.viewSize.width / 2.0;
-					worldPos.y += WCGlobals.globalsManager.viewSize.height / 4.0;
-					aBaiter.worldPosition = worldPos;
+					WCBaiter *aBaiter = [WCSpriteManager makeSpriteClass:[WCBaiter class] fromImage:DB_STRINGS[DB_SPRITES_PNG] forAnim:DB_STRINGS[DB_BAITER]];
+					if(aBaiter)
+					{
+						WCPlayer *player = WCGlobals.globalsManager.thePlayer;
+						NSSize viewSize = WCGlobals.globalsManager.viewSize;
+						NSPoint worldPos = player.worldPosition;
+						worldPos.x += (player.scale.x > 0.0 ? 0.5 : -0.5) * viewSize.width;
+						worldPos.y += viewSize.height / 4.0;
+						[self addEnemy:aBaiter at:worldPos];
+					}
 					[self resetKillTimer];
 				}
 			}

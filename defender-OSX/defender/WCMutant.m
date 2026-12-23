@@ -61,12 +61,10 @@
 	NSPoint worldPoint = self.worldPosition;
 	CGFloat selfHeight = srcRect.size.height;
 	CGFloat fieldHeight = WCGlobals.globalsManager.fieldSize.height;
-	UInt32 left, right;
-	
-	left = playerPoint.x - 2.0*playerWidth;
-	right = playerPoint.x + 2.0*playerWidth;
-	
-	if(worldPoint.x >= left && worldPoint.x <= right)
+	// Signed distance along the shorter path around the field.
+	CGFloat dx = remainder(playerPoint.x - worldPoint.x, WCGlobals.globalsManager.fieldSize.width);
+
+	if(fabs(dx) <= 2.0*playerWidth)
 	{
 		if(playerPoint.y > worldPoint.y)
 			worldPoint.y += MIN(playerPoint.y - worldPoint.y, MUTANT_SPEED_Y);
@@ -87,25 +85,10 @@
 			worldPoint.y = fieldHeight - selfHeight;
 	}
 
-	if(worldPoint.x > left)
-	{
-		left = worldPoint.x - playerPoint.x;
-		right = (WCGlobals.globalsManager.fieldSize.width + playerPoint.x) - worldPoint.x;
-	}
-	else
-	{
-		left = (WCGlobals.globalsManager.fieldSize.width + worldPoint.x) - playerPoint.x;
-		right = playerPoint.x - worldPoint.x;
-	}
-	
-	if(left <= right)
-		worldPoint.x -= MIN(left, MUTANT_SPEED_X);
-	else
-		worldPoint.x += MIN(right, MUTANT_SPEED_X);
-	
+	worldPoint.x += MAX(-MUTANT_SPEED_X, MIN(dx, MUTANT_SPEED_X));
 	self.worldPosition = worldPoint;
 	
-	if([WCGlobals WCPointInView:worldPoint])
+	if([WCGlobals WCPointInView:self.worldPosition])
 	{
 		if(!shootTime--)
 		{

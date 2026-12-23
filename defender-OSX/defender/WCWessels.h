@@ -21,7 +21,7 @@ enum
 \*---------------------------------------------------------------------------*/
 @interface WCWessels : WCSprite
 
-@property (nonatomic, copy)		NSMutableArray		*segments;
+@property (nonatomic, strong)	NSMutableArray		*segments;
 @property						NSRect				myRect;
 @property						UInt32				state;
 @property						UInt32				pointIndex;

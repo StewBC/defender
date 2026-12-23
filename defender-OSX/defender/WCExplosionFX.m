@@ -117,13 +117,11 @@ struct _tagExpTemplate
 		NSPoint aPoint = aSprite.position;
 		NSPoint aSpeed = aSprite.speed;
 		
-		aPoint.x += aSpeed.x - worldDelta.x;
-		aPoint.y += aSpeed.y;
-		aSprite.position = aPoint;
+		aPoint.x = fmod(aPoint.x + aSpeed.x - worldDelta.x, fw);
 		if(aPoint.x < 0.0)
 			aPoint.x += fw;
-		else if(aPoint.x > fw)
-			aPoint.x -= fw;
+		aPoint.y += aSpeed.y;
+		aSprite.position = aPoint;
 
 		[WCSpriteManager renderSprite:aSprite onLayer:RENDER_LAYER_AI withCopy:NO];
 	}

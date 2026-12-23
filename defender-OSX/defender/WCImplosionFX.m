@@ -53,7 +53,6 @@ struct _tagImpTemplate
 	{
 		NSPoint random;
 		BOOL explode = NO;
-		int textureX;
 		
 		if(tIdx < 0)
 		{
@@ -68,9 +67,8 @@ struct _tagImpTemplate
 		NSRect trgtRect, srcRec = impl.srcRect;
 		NSPoint numParticles = imp_template[tIdx].slices;
 
-		trgtRect.origin = NSZeroPoint;
 		trgtRect.size.width = srcRec.size.width / numParticles.x;
-		trgtRect.size.height = srcRec.size.height / numParticles.y;
+		CGFloat sliceHeight = srcRec.size.height / numParticles.y;
 		NSPoint midPoint = NSMakePoint(srcRec.size.width/2.0, srcRec.size.height/2.0);
 
 		particles = [NSMutableArray arrayWithCapacity:numParticles.x * numParticles.y];
@@ -79,28 +77,43 @@ struct _tagImpTemplate
 
 		for(int y = numParticles.y - 1; y >= 0; --y)
 		{
+			CGFloat rowY = y * sliceHeight;
+			CGFloat speedY = midPoint.y - rowY;
+			trgtRect.size.height = sliceHeight;
+			if(tIdx == DB_PLAYER)
+			{
+				// Split the six-pixel ship into four rows without cutting through pixels.
+				rowY = round(rowY);
+				trgtRect.size.height = round((y + 1) * sliceHeight) - rowY;
+			}
+			trgtRect.origin.y = srcRec.origin.y + rowY;
+
 			for(int x = numParticles.x - 1; x >= 0; --x)
 			{
 				impl = [WCSpriteManager makeSpriteClass:[WCParticleSprite class] fromImage:DB_STRINGS[imp_template[tIdx].textureDBId] forAnim:DB_STRINGS[imp_template[tIdx].animNameID]];
 				
 				impl.scale = scale;
-				impl.speed = NSMakePoint((midPoint.x - (x * trgtRect.size.width)), (midPoint.y - (y * trgtRect.size.height)));
+				impl.speed = NSMakePoint(midPoint.x - x * trgtRect.size.width, speedY);
 
 				if(explode)
 				{
 					impl.speed = NSMakePoint(-impl.speed.x*3.0+random.x, -impl.speed.y*3.0+random.y);
-					impl.position = NSMakePoint(((x * trgtRect.size.width * scale.x) + aPoint.x), ((y * trgtRect.size.height * scale.y) + aPoint.y));
+					impl.position = NSMakePoint(x * trgtRect.size.width * scale.x + aPoint.x, rowY * scale.y + aPoint.y);
 				}
 				else
 				{
-					impl.position = NSMakePoint(((x * trgtRect.size.width * scale.x) + aPoint.x) + (-impl.speed.x * ttl), ((y * trgtRect.size.height * scale.y) + aPoint.y) + (-impl.speed.y * ttl));
+					impl.position = NSMakePoint(x * trgtRect.size.width * scale.x + aPoint.x - impl.speed.x * ttl, rowY * scale.y + aPoint.y - impl.speed.y * ttl);
 				}
 				
+				int textureX = x;
 				if(reverseTexture)
-					textureX = numParticles.x - x;
-				else
-					textureX = x;
-				trgtRect.origin = NSMakePoint(textureX * trgtRect.size.width + srcRec.origin.x, y * trgtRect.size.height + srcRec.origin.y);
+				{
+					textureX = numParticles.x - 1 - x;
+					// Mirror the pixels within each slice while keeping its screen bounds.
+					impl.scale = NSMakePoint(-scale.x, scale.y);
+					impl.pivot = NSMakePoint(trgtRect.size.width - impl.pivot.x, impl.pivot.y);
+				}
+				trgtRect.origin.x = textureX * trgtRect.size.width + srcRec.origin.x;
 				impl.srcRect = trgtRect;
 				
 				[particles addObject:impl];

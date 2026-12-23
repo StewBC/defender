@@ -26,7 +26,7 @@ typedef struct _tagWCStar
 	UInt32						*stripIndex;
 }
 
-@property (nonatomic, copy)		NSMutableArray	*colors;
+@property (nonatomic, strong)	NSMutableArray	*colors;
 @property						NSPoint			*groundPoints;
 @property						UInt32			stripWidth;
 @property						UInt32			numStrips;
