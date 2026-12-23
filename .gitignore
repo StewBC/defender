@@ -1,0 +1,6 @@
+.aider*
+.DS_Store
+._*
+/defender-OSX/Build/
+/defender-OSX/defender.xcodeproj/project.xcworkspace/
+/defender-OSX/defender.xcodeproj/xcuserdata/
