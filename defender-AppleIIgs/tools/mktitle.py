@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Pack title, Hall of Fame and initials art into SHR bands and cells."""
+
+from pathlib import Path
+
+from PIL import Image
+
+from mkspr import extract_frame, plist_frames
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "assets"
+PLIST = ASSETS / "sprites.plist"
+
+
+def picture(name):
+    atlas = Image.open(ASSETS / name).convert("RGBA")
+    return extract_frame(atlas, plist_frames(PLIST, name)[0], atlas.height)
+
+
+font = Image.open(ASSETS / "font.png").convert("RGBA")
+glyphs = dict(zip("!.'0123456789:=?ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                  plist_frames(PLIST, "font.png")))
+
+
+def caption(text, ink=4, gap=1):
+    cells = [glyphs["0" if c == " " else c] for c in text]
+    line = Image.new("L", (sum(g[2]+gap for g in cells)-gap, 7))
+    x = 0
+    for c, cell in zip(text, cells):
+        if c != " ":
+            mask = extract_frame(font, cell, font.height).getchannel("A")
+            line.paste(mask.point(lambda a: ink if a >= 16 else 0), (x, 0))
+        x += cell[2]+gap
+    return line
+
+
+def logo():
+    # The white face changes colour. The shaded red extrusion stays red.
+    logo = picture("logo.png")
+    stamp = Image.new("L", (logo.width, 32))
+    for y in range(logo.height):
+        for x in range(logo.width):
+            r, g, b, a = logo.getpixel((x, y))
+            if a >= 16:
+                stamp.putpixel((x, y), 3 if g > 127 else 2)
+    return stamp
+
+
+def bands():
+    # Palette slots are independent so the shared flight palette can stay intact.
+    signature = picture("wessels.png")
+    yield 10, signature.getchannel("A").point(lambda a: 1 if a >= 16 else 0)
+    yield 48, caption("CONSULTING LTD.")
+    yield 64, caption("PRESENTS")
+    yield 98, logo()
+    yield 143, caption("THE ORIGINAL GAME IS COPYRIGHT 1980")
+    yield 154, caption("THIS VERSION IN HOMAGE BY S. WESSELS 2014")
+    yield 165, caption("APPLE IIGS VERSION BY S. WESSELS 2026")
+    yield 184, caption("PRESS 1 OR 2 TO PLAY", 5, 3)
+
+
+def hall():
+    yield 6, logo()
+    yield 44, caption("HALL OF FAME", 3, 3)
+    for y, text in ((57, ("TODAYS", "ALL TIME")), (67, ("GREATEST", "GREATEST"))):
+        pair = Image.new("L", (320, 7))
+        for centre, label in zip((80, 240), text):
+            line = caption(label, 4)
+            pair.paste(line, (centre-line.width//2, 0))
+        yield y, pair
+    yield 184, caption("PRESS 1 OR 2 TO PLAY", 5, 3)
+
+
+def instructions():
+    yield 59, caption("YOU HAVE QUALIFIED FOR", 3)
+    yield 69, caption("THE DEFENDER HALL OF FAME", 3)
+    yield 84, caption("SELECT INITIALS WITH A OR Z", 3)
+    yield 94, caption("PRESS SPACE TO ENTER INITIAL", 3)
+
+
+def emit(out, name, images, centre=160):
+    bottom = 0
+    out.write(f"{name:24}anop\n")
+    for top, image in images:
+        width = (image.width+3)//4*4
+        left = centre-width//2
+        assert top >= bottom and 0 <= left <= 320-width and image.height in (7, 32)
+        bottom = top+image.height
+        assert bottom <= 200
+        padded = Image.new("L", (width, image.height))
+        padded.paste(image, ((width-image.width)//2, 0))
+        # No band overlaps another. Start retiring the two tall images
+        # eight rows at a time, as soon as those rows have been scanned.
+        rows = min(image.height, 8)
+        for y in range(0, image.height, rows):
+            dest = (top+y)*160+left//2
+            pix = padded.crop((0, y, width, y+rows)).tobytes()
+            packed = bytes(a*16+b for a, b in zip(pix[::2], pix[1::2]))
+            wait = max(32, top+y+rows)
+            out.write(f"                        dc      i2'{wait},{dest},{width//4},{rows},{10+len(packed)}'\n")
+            for i in range(0, len(packed), 32):
+                out.write(f"                        dc      h'{packed[i:i+32].hex().upper()}'\n")
+    out.write("                        dc      i2'0'\n")
+
+
+def turn_stamp(out, label, text):
+    """Masked writes leave moving objects visible between letters."""
+    line = caption(text, 12)
+    assert line.width <= 64
+    cell = Image.new("L", (64, 7))
+    cell.paste(line, ((64-line.width)//2, 0))
+    out.write(f"{label:24}entry\n")
+    for y in range(7):
+        for x in range(0, 64, 4):
+            a, b, c, d = cell.crop((x, y, x+4, y+1)).tobytes()
+            ink = (c << 12) | (d << 8) | (a << 4) | b
+            if not ink:
+                continue
+            mask = 0xffff ^ (ink | ink >> 2)
+            address = (97+y)*160 + 64+x//2
+            out.write(f"                        lda     >SCREEN_BASE+{address}\n"
+                      f"                        and     #${mask:04X}\n"
+                      f"                        ora     #${ink:04X}\n"
+                      f"                        sta     >SCREEN_BASE+{address}\n")
+    out.write("                        rtl\n")
+
+
+def main():
+    with (ROOT / "src/sprites/title.asm").open("w") as out:
+        out.write("; Generated by tools/mktitle.py. Wait line, destination, words, rows, record size.\n")
+        emit(out, "titleBands", bands())
+        emit(out, "hallBands", hall())
+        emit(out, "nameBands", instructions())
+        over = caption("GAME OVER", 2)
+        emit(out, "soloOver", [(97, over)])
+        for label, text in (("one", "PLAYER ONE"), ("two", "PLAYER TWO")):
+            emit(out, label+"Over", [(89, caption(text, 2)), (105, over)])
+            emit(out, label+"Name", [(44, caption(text, 1))])
+            emit(out, label+"Label", [(13, caption(text))], 40 if label == "one" else 280)
+            turn_stamp(out, label+"Turn", text)
+        emit(out, "lastLabel", [(13, caption("LAST SCORE"))], 40)
+        out.write("frontGlyphs             anop\n")
+        for ch in " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
+            glyph = caption(ch, 3)
+            cell = Image.new("L", (8, 8))
+            cell.paste(glyph, ((8-glyph.width)//2 if not ch.isdigit() else 0, 0))
+            pix = cell.tobytes()
+            packed = bytes(a*16+b for a, b in zip(pix[::2], pix[1::2]))
+            out.write(f"                        dc      h'{packed.hex().upper()}'\n")
+
+
+if __name__ == "__main__":
+    main()

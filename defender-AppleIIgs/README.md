@@ -1,0 +1,90 @@
+# Defender for Apple IIgs
+
+This is an Apple IIgs port of my [2014 Cocoa game](../defender-OSX/), a tribute to Williams' *Defender*. The IIgs version is written in 65816 assembly. It uses 320 × 200 Super Hi-Res graphics in 16 colours and plays the arcade sound effects through the Ensoniq chip.
+
+## Play the game
+
+| Image | How to play |
+| --- | --- |
+| `defender.2mg` | Boot from this 10 MB hard disk image. GS/OS starts the game automatically. To play again, open **DEFENDER** in the Finder and double-click the ship. |
+| `defender.po` | Boot your own GS/OS system, then insert this 800K ProDOS-order floppy. Open **DEFENDER.GS** in the Finder and double-click the ship. |
+
+I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. I tested it in [GSSquared](https://github.com/jawaidbazyar2/gssquared) with ROM 01, NTSC, 7.159 MHz and the disk mounted in slot 7, drive 1. I haven't tested it on a real IIgs yet.
+
+## Controls
+
+Press **1** or **2** on the title screen, in the Hall of Fame or during the demo. In two players games, the players take turns.
+
+| Key | Action |
+| --- | --- |
+| **1** / **2** | Start a one-player or two-player game |
+| **A** / **Z** | Climb / dive |
+| **O** | Hold to thrust, release to coast |
+| **I** | Reverse direction |
+| **Space** | Fire one laser shot per press |
+| **P** | Detonate a smart bomb |
+| **Q** | Hyperspace |
+| **Esc** | Pause. Press **Esc** again to quit to the Finder or any other key to resume. |
+
+To rescue a human, shoot the lander carrying the human, catch the human as they fall and fly down until their feet touch the ground.
+
+For high scores, use **A** and **Z** to choose a letter and **Space** to enter the letter. Today's scores reset each time you launch the game. All-time scores are saved in `DEFENDER.HI` beside the application.
+
+## Build from source on macOS
+
+Install GNU Make, Python 3.9 or later and the following tools.
+
+- [Golden Gate](https://juiced.gs/store/golden-gate/) provides the `iix` command. Install the ORCA/M assembler and linker from [Opus II](https://juiced.gs/store/opus-ii-software/) into Golden Gate.
+- [Cadius](https://github.com/mach-kernel/cadius) builds the GS/OS disk. I used version 1.4.6.
+- [Mr Sprite](https://www.brutaldeluxe.fr/products/crossdevtools/mrsprite/) converts the sprites to assembly. [Build the macOS version](#build-mr-sprite-on-macos) from Brutal Deluxe's original v1.0a source with the patch included here.
+
+With `iix`, `cadius` and `MrSprite` on your `PATH`, run these commands from the repository root.
+
+```sh
+cd defender-AppleIIgs
+python3 -m venv tools/.venv
+tools/.venv/bin/python -m pip install Pillow
+make dsk
+```
+
+The [Makefile](Makefile) finds the virtual environment automatically. If you keep Mr Sprite elsewhere, use `make dsk MRSPRITE="/path/to/MrSprite"` or put `MRSPRITE = /path/to/MrSprite` in `local.mk`.
+
+The build generates the sprite code, assembles and links `DEFENDER`, then adds it and its Finder icon to a copy of the included GS/OS template. The result is a bootable 10 MB hard disk image named `defender.2mg`. The converted sounds and required macro files are included.
+
+| Command | Result |
+| --- | --- |
+| `make dsk` | Build the bootable hard disk image `defender.2mg`. |
+| `make floppy` | Build the 800K ProDOS-order floppy image `defender.po` for use with a separate GS/OS startup disk. |
+| `make test` | Build and launch the playable disk in `/Applications/GSSquared.app`. A fresh checkout uses the stock clock. Select 7.159 MHz in the emulator for normal play. |
+| `make release` | Create fresh copies of both images in `dist/` with no saved scores. Leave the playable disks alone. |
+| `make clean` | Remove the executable, build products and all four disk images. |
+
+**Keep a copy of your played disk** before rebuilding or cleaning. `make dsk`, `make floppy` and `make test` reuse an up-to-date image. Rebuilding an image replaces any scores on it.
+
+### Build Mr Sprite on macOS
+
+Install Apple's Command Line Tools with `xcode-select --install` if you don't already have Clang and Make. The [macOS patch](tools/mrsprite-macos.patch) adds a Makefile and lets Mr Sprite's `CODE` command process a wildcard such as `*.gif`.
+
+Run these commands once from the repository root. They download the original archive and extract only the source files. Start with a fresh directory and keep the original line endings so the patch applies cleanly.
+
+```sh
+tool=defender-AppleIIgs/tools/MrSprite_v1.0a
+mkdir "$tool"
+curl -fL https://www.brutaldeluxe.fr/products/crossdevtools/mrsprite/MrSprite_v1.0a.zip -o "$tool/MrSprite_v1.0a.zip"
+unzip -q "$tool/MrSprite_v1.0a.zip" 'Src/*' -d "$tool"
+patch -d "$tool" -p1 < defender-AppleIIgs/tools/mrsprite-macos.patch
+make -C "$tool/Src"
+export PATH="$PWD/$tool/Src:$PATH"
+```
+
+Continue with the [Defender build](#build-from-source-on-macos) in the same Terminal window. To reuse this build in future sessions, add the following line to `defender-AppleIIgs/local.mk`.
+
+```make
+MRSPRITE = tools/MrSprite_v1.0a/Src/MrSprite
+```
+
+### Make an 800K floppy
+
+From `defender-AppleIIgs/`, run `make floppy` to build just the floppy. The sounds are part of the executable. The game, Finder icon and window layout fit on one disk with 217 KiB free.
+
+To distribute both versions, run `make release`. Use `dist/defender.2mg` and `dist/defender.po` for the release.

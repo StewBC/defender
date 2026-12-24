@@ -1,0 +1,36 @@
+# Local porting notes, emulator checks and machine settings
+/docs/
+/checks/
+/local.mk
+/appleIIgs/*.gs2
+/.venv/
+/tools/.venv/
+/tools/MrSprite_v1.0a/
+__pycache__/
+*.py[cod]
+/.vscode/
+.DS_Store
+._*
+
+# Generated artwork and optional macro listings. The assembler reads
+# src/proof.mac and src/sprites/SPRPROOF.mac directly.
+/gif/
+/src/sprites/*.asm
+/src/main.mac
+/src/screen.mac
+
+# Converted captures with no in-game caller
+/snd/siren.snd
+/snd/doublesiren.snd
+
+# Build products and writable game disks. Keep the GS/OS template.
+/obj/
+/lst/
+/link.scp
+/debug.map
+/DEFENDER
+/defender.2mg
+/defender.po
+/dist/
+/DEFENDER.HI
+*.log

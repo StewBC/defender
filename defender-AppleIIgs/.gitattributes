@@ -1,0 +1,3 @@
+src/macros.asm text eol=lf
+# Keep the original CRLF source lines and LF Makefile in the same patch.
+tools/mrsprite-macos.patch -text whitespace=-blank-at-eol

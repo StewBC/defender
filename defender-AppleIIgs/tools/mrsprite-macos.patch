@@ -1,0 +1,344 @@
+diff --git a/Src/Dc_Code.c b/Src/Dc_Code.c
+index 2ab4808..9ed421c 100644
+--- a/Src/Dc_Code.c
++++ b/Src/Dc_Code.c
+@@ -9,7 +9,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <malloc.h>
++/* Allocation functions are declared by stdlib.h. */
+ 
+ #include "Dc_Shared.h"
+ #include "Dc_Graphic.h"
+diff --git a/Src/Dc_Code.h b/Src/Dc_Code.h
+index 90a1afd..06ad70d 100644
+--- a/Src/Dc_Code.h
++++ b/Src/Dc_Code.h
+@@ -22,7 +22,7 @@ TableSprite   DA
+ 
+ struct code_line
+ {
+-  char label[32];
++  char label[256];
+   char opcode[16];
+   char operand[16];
+   char comment[256];
+@@ -46,6 +46,8 @@ struct code_file
+   struct code_file *next;
+ };
+ 
++struct picture_256;
++
+ void BuildCodeLine(struct picture_256 *,struct picture_256 *,int);
+ int LoadSpriteCode(char *);
+ int BuildCodeBank(char *,char *,int *);
+diff --git a/Src/Dc_Gif.c b/Src/Dc_Gif.c
+index 84c2b93..d6212f0 100644
+--- a/Src/Dc_Gif.c
++++ b/Src/Dc_Gif.c
+@@ -6,12 +6,12 @@
+  *  Auteur : Olivier ZARDINI  *  CooperTeam  *  Date : Jui 2005  *
+  *****************************************************************/
+ 
+-#include <io.h>
++
+ 
+ #include <fcntl.h>
+ #include <string.h>
+ #include <stdio.h>
+-#include <conio.h>
++
+ #include <stdlib.h>
+ 
+ #include "Dc_Shared.h"
+@@ -406,7 +406,7 @@ struct picture_256 *GIFReadFileTo256Color(char *file_path)
+ 
+ 
+ /************************************************************************/
+-/*  ReadColorMap()
++/*  ReadColorMap() */
+ /************************************************************************/
+ static int ReadColorMap(FILE *fd, int number, unsigned char buffer[3][MAXCOLORMAPSIZE])
+ {
+@@ -432,7 +432,7 @@ static int ReadColorMap(FILE *fd, int number, unsigned char buffer[3][MAXCOLORMA
+ 
+ 
+ /********************************************************************/
+-/*
++/* GIF helper. */
+ /********************************************************************/
+ static int DoExtension(FILE *fd, int label)
+ {
+@@ -471,7 +471,7 @@ static int DoExtension(FILE *fd, int label)
+ 
+ 
+ /*************************************************************/
+-/*
++/* GIF helper. */
+ /*************************************************************/
+ static int GetDataBlock(FILE *fd, unsigned char *buffer)
+ {
+@@ -492,7 +492,7 @@ static int GetDataBlock(FILE *fd, unsigned char *buffer)
+ 
+ 
+ /*********************************************************************/
+-/*
++/* GIF helper. */
+ /*********************************************************************/
+ static int GetCode(FILE *fd, int code_size, int flag)
+ {
+@@ -505,6 +505,8 @@ static int GetCode(FILE *fd, int code_size, int flag)
+     {
+       curbit=0;
+       lastbit=0;
++      last_byte=2;
++      buf[0]=buf[1]=0;
+       done=FALSE;
+       return(0);
+     }
+@@ -540,7 +542,7 @@ static int GetCode(FILE *fd, int code_size, int flag)
+ 
+ 
+ /**************************************************************************/
+-/*  ReadImage()
++/*  ReadImage() */
+ /**************************************************************************/
+ static int ReadImage(FILE *fd, unsigned char* bigMemBuf,int width, int height,
+                      unsigned char cmap[3][MAXCOLORMAPSIZE], int interlace)
+@@ -620,7 +622,7 @@ static int ReadImage(FILE *fd, unsigned char* bigMemBuf,int width, int height,
+ 
+ 
+ /*********************************************************************/
+-/*  LZWReadByte()
++/*  LZWReadByte() */
+ /*********************************************************************/
+ static int LZWReadByte(FILE *fd, int flag, int input_code_size)
+ {
+diff --git a/Src/Dc_Graphic.c b/Src/Dc_Graphic.c
+index 1d7afe9..b39bcb1 100644
+--- a/Src/Dc_Graphic.c
++++ b/Src/Dc_Graphic.c
+@@ -9,8 +9,13 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <malloc.h>
++/* Allocation functions are declared by stdlib.h. */
+ #include <ctype.h>
++#if defined(WIN32) || defined(WIN64)
++#include <io.h>
++#else
++#include <unistd.h>
++#endif
+ 
+ #include "Dc_Gif.h"
+ #include "Dc_Shared.h"
+diff --git a/Src/Dc_Memory.c b/Src/Dc_Memory.c
+index 916292c..2a080e5 100644
+--- a/Src/Dc_Memory.c
++++ b/Src/Dc_Memory.c
+@@ -10,7 +10,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <stdlib.h>
+-#include <malloc.h>
++/* Allocation functions are declared by stdlib.h. */
+ 
+ #include "Dc_Code.h"
+ #include "Dc_Shared.h"
+diff --git a/Src/Dc_Shared.c b/Src/Dc_Shared.c
+index 2619c29..a9f300d 100644
+--- a/Src/Dc_Shared.c
++++ b/Src/Dc_Shared.c
+@@ -9,15 +9,19 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <time.h>
+-#include <malloc.h>
++/* Allocation functions are declared by stdlib.h. */
+ #include <string.h>
+ #include <ctype.h>
++#if defined(WIN32) || defined(WIN64)
+ #include <io.h>
++#include <direct.h>
++#else
++#include <glob.h>
++#endif
+ #include <fcntl.h>
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <sys/timeb.h>
+-#include <direct.h>
+ #include <errno.h>
+ #include <math.h>
+ 
+@@ -175,78 +179,45 @@ struct one_file *LoadListFiles(char *source_file_path)
+ 
+   return(first_file);
+ #else
+-  DIR *dir;
+-  struct dirent *d;
+-  struct stat st;  
+-  char folder_path[1024];
+-  char buffer_file_path[1024];
++  glob_t matches;
++  size_t i;
++  struct stat st;
+   struct one_file *first_file = NULL;
+   struct one_file *last_file = NULL;
+   struct one_file *new_file;
+ 
+-  /* Extrait le nom du répertoire */
+-  strcpy(folder_path,source_file_path);
+-  for(i=strlen(folder_path); i>=0; i--)
+-    if(folder_path[i] == FOLDER_SEPARATOR_CHAR)    /* \ or / */
+-      {
+-        folder_path[i+1] = '\0';
+-        break;
+-      }
+-
+-  /* Ouverture du répertoire */
+-  dir = opendir(folder_path);
+-  if(dir == NULL)
+-    return(NULL);
+-
+-  /* Passe toutes les entrées en revue */
+-  while((d = readdir(dir)))    
++  memset(&matches, 0, sizeof(matches));
++  if(glob(source_file_path, 0, NULL, &matches) != 0)
+     {
+-      /* On ignore . et .. */
+-      if(!strcmp(d->d_name,".") || !strcmp(d->d_name,".."))
+-        continue;
+-
+-      /* Nom complet */
+-      sprintf(buffer_file_path,"%s%c%s",folder_path,FOLDER_SEPARATOR_CHAR,d->d_name);
+-
+-      /* On ignore les dossier */
+-      stat(buffer_file_path,&st);
+-      if(S_ISDIR(st.st_mode))
+-        continue;
+-
+-      /* Le fichier fait t'il partie de la sélection */
+-      if(MatchHierarchy(buffer_file_path,source_file_path) == 0)
++      globfree(&matches);
++      return(NULL);
++    }
++  for(i = 0; i < matches.gl_pathc; i++)
++    {
++      if(stat(matches.gl_pathv[i], &st) != 0 || !S_ISREG(st.st_mode))
+         continue;
+-
+-      /** Conserve le chemin du fichier **/
+-      new_file = (struct one_file *) calloc(1,sizeof(struct one_file));
++      new_file = (struct one_file *)calloc(1, sizeof(struct one_file));
+       if(new_file == NULL)
+-        {
+-          mem_free_onefile_list(first_file);
+-          _findclose(hFile);
+-          return(NULL);
+-        }
+-      new_file->file_path = strdup(buffer_file_path);
++        goto allocation_failed;
++      new_file->file_path = strdup(matches.gl_pathv[i]);
+       if(new_file->file_path == NULL)
+         {
+           free(new_file);
+-          mem_free_onefile_list(first_file);
+-          _findclose(hFile);
+-          return(NULL);
++          goto allocation_failed;
+         }
+-
+-      /* Rattache à la liste chainée */
+       if(first_file == NULL)
+         first_file = new_file;
+       else
+         last_file->next = new_file;
+       last_file = new_file;
+     }
+-    
+-  /* Fermeture du répertoire */          
+-  closedir(dir);
+-  
+-  /* Renvoie la liste de fichier */
++  globfree(&matches);
+   return(first_file);
++
++allocation_failed:
++  mem_free_onefile_list(first_file);
++  globfree(&matches);
++  return(NULL);
+ #endif  
+ }
+ 
+@@ -527,7 +498,7 @@ int my_strnicmp(char *s1, char *s2, int length)
+   if(length == 0)
+     return(0);
+ 
+-  for( ; (*s1!=NULL) && (*s2!=NULL) && (length>0); s1++, s2++, length--)
++  for( ; (*s1!='\0') && (*s2!='\0') && (length>0); s1++, s2++, length--)
+       if(((tolower)(*s1)) != ((tolower)((*s2))))
+         return(((tolower)(*s1)) - ((tolower)(*s2)));
+ 
+diff --git a/Src/Dc_Shared.h b/Src/Dc_Shared.h
+index d15f803..1b408d7 100644
+--- a/Src/Dc_Shared.h
++++ b/Src/Dc_Shared.h
+@@ -6,7 +6,9 @@
+  *   Auteur : Olivier ZARDINI  *  Brutal Deluxe  *  Date : Jan 2013   *
+  **********************************************************************/
+ 
+-typedef unsigned long       DWORD;    /* Unsigned 32 bit */
++#include <stdint.h>
++
++typedef uint32_t            DWORD;    /* Unsigned 32 bit */
+ typedef unsigned short      WORD;     /* Unsigned 16 bit */
+ typedef unsigned char       BYTE;     /* Unsigned 8 bit */
+ 
+diff --git a/Src/Main.c b/Src/Main.c
+index 66928cb..35680a4 100644
+--- a/Src/Main.c
++++ b/Src/Main.c
+@@ -224,7 +224,7 @@ int main(int argc, char *argv[])
+ 
+       /* File extension */
+       strcpy(file_extension,"gif");
+-      for(i=strlen(tab_file[0]); i>=0; i++)
++      for(i=strlen(tab_file[0]); i>=0; i--)
+         if(tab_file[0][i] == '.')
+           {
+             strcpy(file_extension,&tab_file[0][i+1]);
+@@ -318,7 +318,7 @@ int main(int argc, char *argv[])
+   /*******************************************************************/
+   /**  BANK : On regroupe les sources des sprites en BANK de 64 KB  **/
+   /*******************************************************************/
+-  if(argc = 4 && !my_stricmp(argv[1],"BANK"))
++  if(argc == 4 && !my_stricmp(argv[1],"BANK"))
+     {
+       /* Récupère la liste des fichiers source */
+       tab_file = BuildFileTab(argv[2],&nb_file);
+diff --git a/Src/Makefile b/Src/Makefile
+new file mode 100644
+index 0000000..bde1509
+--- /dev/null
++++ b/Src/Makefile
+@@ -0,0 +1,17 @@
++CC = clang
++CFLAGS = -O2 -Wall -Wextra
++SOURCES = Main.c Dc_Code.c Dc_Gif.c Dc_Graphic.c Dc_Memory.c Dc_Shared.c
++HEADERS = $(wildcard *.h)
++
++.PHONY: all clean universal
++all: MrSprite
++
++MrSprite: $(SOURCES) $(HEADERS)
++	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(SOURCES) $(LDLIBS)
++
++universal:
++	$(MAKE) clean
++	$(MAKE) CFLAGS="$(CFLAGS) -arch arm64 -arch x86_64"
++
++clean:
++	rm -f MrSprite
