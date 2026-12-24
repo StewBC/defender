@@ -288,5 +288,5 @@ fxScanline              lsr     a
                         lda     fxRows-$340,x
                         rts
 
-                        copy    src/sprites/fragments.asm
+                        copy    src/sprites/fragdata.asm
                         END

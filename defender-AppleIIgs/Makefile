@@ -17,8 +17,8 @@ CADIUS := cadius
 PYTHON ?= $(or $(wildcard tools/.venv/bin/python),python3)
 export MRSPRITE ?= MrSprite
 
-SOURCES := src/main.asm src/screen.asm src/game.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/variables.asm src/sprites/SPRGAME.asm src/title.asm src/scores.asm src/sparks.asm src/fragments.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
-OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT obj/keyboardmode.ROOT
+SOURCES := src/main.asm src/screen.asm src/game.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/vars.asm src/sprites/SPRGAME.asm src/title.asm src/scores.asm src/sparks.asm src/frags.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
+OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT obj/kbdmode.ROOT
 
 .PHONY: all sound art dsk floppy release test macros clean
 
@@ -68,9 +68,9 @@ src/sprites/script.asm src/sprites/demo.asm: tools/mkdemo.py tools/mkintro.py to
 	$(PYTHON) tools/mkdemo.py $(basename $(notdir $@))
 
 obj/title.ROOT: src/sprites/title.asm src/front.asm
-obj/scores.ROOT: src/scorefile.asm
-obj/fragments.ROOT: src/sprites/fragments.asm src/game.mac
-src/sprites/fragments.asm: tools/mkfx.py tools/mkspr.py assets/sprites.png assets/sprites.plist tools/palette.txt
+obj/scores.ROOT: src/scoreio.asm
+obj/frags.ROOT: src/sprites/fragdata.asm src/game.mac
+src/sprites/fragdata.asm: tools/mkfx.py tools/mkspr.py assets/sprites.png assets/sprites.plist tools/palette.txt
 	$(PYTHON) tools/mkfx.py
 
 obj/sparks.ROOT: src/sprites/sparks.asm
@@ -88,7 +88,7 @@ $(PROGRAM): $(OBJECTS) Makefile
 	iix chtyp -l LINKER $(LINKER_SCRIPT)
 	iix assemble +S $(LINKER_SCRIPT) keep=$@
 
-art: src/sprites/SPRGAME.asm src/sprites/logo.asm src/sprites/script.asm src/sprites/intro.asm src/sprites/demo.asm src/sprites/title.asm src/sprites/fragments.asm src/sprites/ground.asm
+art: src/sprites/SPRGAME.asm src/sprites/logo.asm src/sprites/script.asm src/sprites/intro.asm src/sprites/demo.asm src/sprites/title.asm src/sprites/fragdata.asm src/sprites/ground.asm
 
 macros: $(SOURCES)
 	iix macgen src/main.asm src/main.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=

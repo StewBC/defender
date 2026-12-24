@@ -87,5 +87,5 @@ def generate(out):
 
 
 if __name__ == '__main__':
-    with open(Path(ROOT) / 'src/sprites/fragments.asm', 'w') as file:
+    with open(Path(ROOT) / 'src/sprites/fragdata.asm', 'w') as file:
         generate(file)

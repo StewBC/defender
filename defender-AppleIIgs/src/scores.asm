@@ -153,5 +153,5 @@ soSeed                  lda     todayScores,x
 
 SCOREFILE               START   GAME
                         using   VARIABLES
-                        copy    src/scorefile.asm
+                        copy    src/scoreio.asm
                         END
