@@ -9,7 +9,7 @@ This is an Apple IIgs port of my [2014 Cocoa game](../defender-OSX/), a tribute 
 | `defender.2mg` | Boot from this 10 MB hard disk image. GS/OS starts the game automatically. To play again, open **DEFENDER** in the Finder and double-click the ship. |
 | `defender.po` | Boot your own GS/OS system, then insert this 800K ProDOS-order floppy. Open **DEFENDER.GS** in the Finder and double-click the ship. |
 
-I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. The keyboard controls have been tested in MAME 0.289 with ROM 3 and ROM 01, and in [GSSquared](https://github.com/jawaidbazyar2/gssquared) with ROM 01 at 7.159 MHz.
+I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. The keyboard controls have been tested in MAME 0.289 with ROM 3 and ROM 01, and in [GSSquared](https://github.com/jawaidbazyar2/gssquared) with ROM 01 at 7.159 MHz. I also tested this on my real Apple IIgs, ROM3.
 
 ## Controls
 
