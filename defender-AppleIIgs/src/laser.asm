@@ -6,21 +6,43 @@ LASER                   START
                         using   VARIABLES
 
 ; Like WCLaser, shots travel in view coordinates even during a flip.
-; Two 60 Hz refreshes per animation step, seven pixels per refresh.
+; Two 60 Hz refreshes per pose. With a 72-pixel final beam, the tail
+; travels 153 pixels right or 168 left in 17 moves from the usual noses.
+; Round to 9 and 10 pixels per move and land the last tip on the edge,
+; including the small overshoot of the ship's slide after a reversal.
+BEAM_WIDTH              equ     72
+SHOT_LIFE               equ     18
 stepShots               entry
                         ldx     #SHOT_END-2
 ssNext                  lda     shotAge,x
                         beq     ssSkip
-                        cmp     #18
+                        cmp     #SHOT_LIFE
                         bcc     ssMove
                         stz     shotAge,x
                         dec     zActiveShots
                         bra     ssSkip
 ssMove                  inc     shotAge,x
+                        lda     shotAge,x
+                        cmp     #SHOT_LIFE
+                        bne     ssTravel
+; Shots fired during the slide may already have reached the edge.
+; Let those keep travelling offscreen without pulling the beam back.
+                        lda     shotDX,x
+                        bmi     ssEndLeft
                         lda     shotX,x
+                        cmp     #SCREENW-BEAM_WIDTH
+                        bcs     ssTravel
+                        lda     #SCREENW-BEAM_WIDTH
+                        bra     ssStore
+ssEndLeft               lda     shotX,x
+                        cmp     #BEAM_WIDTH+1
+                        bmi     ssTravel        ; tail may be left of zero
+                        lda     #BEAM_WIDTH
+                        bra     ssStore
+ssTravel                lda     shotX,x
                         clc
                         adc     shotDX,x
-                        sta     shotX,x
+ssStore                 sta     shotX,x
 ssSkip                  dex
                         dex
                         bpl     ssNext
@@ -47,9 +69,9 @@ ssStart                 jsr     playLaser
                         bne     ssLeft
                         clc
                         adc     #SHIP_W
-                        ldy     #7
+                        ldy     #9
                         bra     ssNose
-ssLeft                  ldy     #-7
+ssLeft                  ldy     #-10
 ssNose                  sta     shotX,x
                         tya
                         sta     shotDX,x
