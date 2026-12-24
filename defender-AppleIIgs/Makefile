@@ -18,7 +18,7 @@ PYTHON ?= $(or $(wildcard tools/.venv/bin/python),python3)
 export MRSPRITE ?= MrSprite
 
 SOURCES := src/main.asm src/screen.asm src/game.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/variables.asm src/sprites/SPRGAME.asm src/title.asm src/scores.asm src/sparks.asm src/fragments.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
-OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT
+OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT obj/keyboardmode.ROOT
 
 .PHONY: all sound art dsk floppy release test macros clean
 

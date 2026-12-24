@@ -24,7 +24,9 @@ keyboardInit            entry
                         and     #$0F
                         ora     #$C0            ; TALK register 0
                         sta     adbTalk
-                        lda     adbMode
+                        jmp     takeKeyboard
+; takeDevice calls this with 0 for manual mode and 1 for SRQ suppression.
+kiResume                entry
                         and     #1
                         bne     kiManual
                         lda     #4              ; set manual keyboard bit
@@ -39,9 +41,9 @@ kiDone                  rts
 ; readKeys only returns carry set after consuming a completed request.
 ; No interrupt can call back into the game after we return to GS/OS.
 keyboardExit            entry
-                        lda     adbMode
-                        and     #1
-                        bne     keManual
+                        jmp     restoreKeyboard
+                        ds      5               ; preserve the original polling layout
+clearManual             entry
                         lda     #5              ; clear only the bit we set
 setMode                 pea     1
                         pea     adbMask|-16
@@ -49,7 +51,8 @@ setMode                 pea     1
                         pha
                         bra     sendADB
 keManual                lda     #$50            ; resume keyboard SRQ
-keyboardSRQ             sta     zTemp00
+keyboardSRQ             entry
+                        sta     zTemp00
                         lda     adbTalk
                         and     #$0F
                         ora     zTemp00
@@ -126,10 +129,13 @@ acEmpty                 lda     #0
                         rtl
 
 adbMask                 dc      i1'1'
-adbMode                 ds      1
+adbMode                 entry
+                        ds      1
 adbConfig               ds      3
-adbTalk                 ds      2
-adbPending              dc      i1'0'
+adbTalk                 entry
+                        ds      2
+adbPending              entry
+                        dc      i1'0'
 adbHasData              dc      i1'0'
 adbPacket               ds      2
 
