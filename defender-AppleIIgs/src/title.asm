@@ -225,7 +225,7 @@ tcText                  sta     >PALETTE_BASE+8
 ; Share the compiled sprite bank. Each record describes one complete
 ; disjoint band. Its dimensions also drive the last erase, even for
 ; the prompt while its palette entry is black.
-TITLEART                START   PROOF
+TITLEART                START   GAME
                         using   VARIABLES
 bandBytes               ds      2
 ; A negative budget means chase the beam for the initials overlay.

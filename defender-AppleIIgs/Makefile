@@ -17,7 +17,7 @@ CADIUS := cadius
 PYTHON ?= $(or $(wildcard tools/.venv/bin/python),python3)
 export MRSPRITE ?= MrSprite
 
-SOURCES := src/main.asm src/screen.asm src/proof.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/variables.asm src/sprites/SPRPROOF.asm src/title.asm src/scores.asm src/sparks.asm src/fragments.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
+SOURCES := src/main.asm src/screen.asm src/game.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/variables.asm src/sprites/SPRGAME.asm src/title.asm src/scores.asm src/sparks.asm src/fragments.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
 OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT
 
 .PHONY: all sound art dsk floppy release test macros clean
@@ -48,15 +48,15 @@ obj/samples.ROOT: tools/mksound.py $(filter-out snd/siren.snd snd/doublesiren.sn
 SPRITE_TABLES := src/sprites/edges.asm src/sprites/jump.asm src/sprites/sine.asm src/sprites/sparks.asm
 ifneq ($(filter-out $(wildcard $(SPRITE_TABLES)),$(SPRITE_TABLES)),)
 .PHONY: force-sprites
-src/sprites/SPRPROOF.asm: force-sprites
+src/sprites/SPRGAME.asm: force-sprites
 endif
-src/sprites/SPRPROOF.asm: tools/mkspr.py tools/palette.txt assets/sprites.png assets/sprites.plist assets/font.png
+src/sprites/SPRGAME.asm: tools/mkspr.py tools/palette.txt assets/sprites.png assets/sprites.plist assets/font.png
 	$(PYTHON) tools/mkspr.py
 
-$(SPRITE_TABLES): src/sprites/SPRPROOF.asm ;
+$(SPRITE_TABLES): src/sprites/SPRGAME.asm ;
 
 obj/screen.ROOT: src/scanner.asm
-obj/proof.ROOT: src/tally.asm src/sprites/edges.asm
+obj/game.ROOT: src/tally.asm src/sprites/edges.asm
 obj/logo.ROOT: src/sprites/logo.asm
 obj/intro.ROOT: src/sprites/intro.asm
 obj/demo.ROOT: src/sprites/demo.asm
@@ -69,7 +69,7 @@ src/sprites/script.asm src/sprites/demo.asm: tools/mkdemo.py tools/mkintro.py to
 
 obj/title.ROOT: src/sprites/title.asm src/front.asm
 obj/scores.ROOT: src/scorefile.asm
-obj/fragments.ROOT: src/sprites/fragments.asm src/proof.mac
+obj/fragments.ROOT: src/sprites/fragments.asm src/game.mac
 src/sprites/fragments.asm: tools/mkfx.py tools/mkspr.py assets/sprites.png assets/sprites.plist tools/palette.txt
 	$(PYTHON) tools/mkfx.py
 
@@ -88,13 +88,13 @@ $(PROGRAM): $(OBJECTS) Makefile
 	iix chtyp -l LINKER $(LINKER_SCRIPT)
 	iix assemble +S $(LINKER_SCRIPT) keep=$@
 
-art: src/sprites/SPRPROOF.asm src/sprites/logo.asm src/sprites/script.asm src/sprites/intro.asm src/sprites/demo.asm src/sprites/title.asm src/sprites/fragments.asm src/sprites/ground.asm
+art: src/sprites/SPRGAME.asm src/sprites/logo.asm src/sprites/script.asm src/sprites/intro.asm src/sprites/demo.asm src/sprites/title.asm src/sprites/fragments.asm src/sprites/ground.asm
 
 macros: $(SOURCES)
 	iix macgen src/main.asm src/main.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=
 	iix macgen src/screen.asm src/screen.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=
-	iix macgen src/proof.asm src/proof.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=
-	iix macgen src/sprites/SPRPROOF.asm src/sprites/SPRPROOF.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=
+	iix macgen src/game.asm src/game.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=
+	iix macgen src/sprites/SPRGAME.asm src/sprites/SPRGAME.mac src/macros.asm /Library/GoldenGate/Libraries/ORCAInclude/m16= /Library/GoldenGate/Libraries/ORCAInclude/m16=
 
 # Reuse up-to-date play disks so DEFENDER.HI survives.
 dsk: $(DISK)

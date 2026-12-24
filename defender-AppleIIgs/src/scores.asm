@@ -151,7 +151,7 @@ soSeed                  lda     todayScores,x
                         jml     loadScores
                         END
 
-SCOREFILE               START   PROOF
+SCOREFILE               START   GAME
                         using   VARIABLES
                         copy    src/scorefile.asm
                         END

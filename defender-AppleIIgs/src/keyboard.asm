@@ -3,87 +3,137 @@
 
 KEYBOARD                START
 
-; Own keyboard register 0 while flying. ADB reports both transitions,
-; so lifting climb doesn't cancel thrust. Leave mouse polling alone.
+; ReadKeyMicroData returns the configured keyboard address in the low
+; nibble of the first config byte. Keep the system ADB interrupt enabled.
 keyboardInit            entry
-                        php
-                        sei
-                        short   m
-                        lda     ADB_STATUS
-                        sta     zADBStatus
-                        and     #$EF
-                        sta     ADB_STATUS
-                        lda     #$0A            ; read modes
-                        jsr     adbWrite
-                        jsr     adbRead
-                        sta     zADBMode
-                        lda     #$04            ; set bit 0, manual keyboard
-                        jsr     adbWrite
-                        lda     #1
-                        jsr     adbWrite
-                        plp
-                        longa   on
-                        rts
-
-keyboardExit            entry
-                        php
-                        sei
-                        short   m
-                        lda     zADBMode
+                        pea     1
+                        pea     adbMode|-16
+                        pea     adbMode
+                        pea     $0A
+                        ldx     #$0A09
+                        jsl     $E10000
+                        bcs     kiDone
+                        pea     3
+                        pea     adbConfig|-16
+                        pea     adbConfig
+                        pea     $0B
+                        ldx     #$0A09
+                        jsl     $E10000
+                        bcs     kiDone
+                        lda     adbConfig
+                        and     #$0F
+                        ora     #$C0            ; TALK register 0
+                        sta     adbTalk
+                        lda     adbMode
                         and     #1
-                        bne     keRestore
-                        lda     #$05            ; clear only our mode bit
-                        jsr     adbWrite
-                        lda     #1
-                        jsr     adbWrite
-; A release can land between the final TALK and the mode change.
-; Consume its pending service request before enabling firmware IRQs.
-                        jsr     pollADB
-keRestore               lda     zADBStatus
-                        sta     ADB_STATUS
-                        plp
-                        longa   on
+                        bne     kiManual
+                        lda     #4              ; set manual keyboard bit
+                        bra     setMode
+; GS/OS can already be polling the keyboard from its SRQ list. Keep
+; that handler installed but stop this keyboard requesting service
+; while our explicit TALKs own register 0.
+kiManual                lda     #$70            ; disable keyboard SRQ
+                        bra     keyboardSRQ
+kiDone                  rts
+
+; readKeys only returns carry set after consuming a completed request.
+; No interrupt can call back into the game after we return to GS/OS.
+keyboardExit            entry
+                        lda     adbMode
+                        and     #1
+                        bne     keManual
+                        lda     #5              ; clear only the bit we set
+setMode                 pea     1
+                        pea     adbMask|-16
+                        pea     adbMask
+                        pha
+                        bra     sendADB
+keManual                lda     #$50            ; resume keyboard SRQ
+keyboardSRQ             sta     zTemp00
+                        lda     adbTalk
+                        and     #$0F
+                        ora     zTemp00
+                        pea     0
+                        pea     0
+                        pea     0
+                        pha
+sendADB                 ldx     #$0909          ; SendInfo
+                        jsl     $E10000
                         rts
 
-; Poll only on a service request. With data interrupts off the TALK
-; response is two raw key codes. A tap can arrive as a single pair.
+; Poll once per update, including title, demo and pause. Only the main
+; loop touches the game masks. A tap can arrive as a single pair.
 readKeys                entry
                         stz     zPressed
                         short   m
-                        jsr     pollADB
-                        long    m
+                        lda     adbPending
+                        bne     rkWaiting
+                        lda     adbHasData
+                        beq     rkReady
+                        stz     adbHasData
+                        lda     adbPacket+1     ; high byte arrived first
+                        jsr     keyEvent
+                        lda     adbPacket
+                        jsr     keyEvent
+rkReady                 long    m
                         lda     zPressed
-                        beq     rkDone
+                        beq     rkPoll
                         bit     #IN_PAUSE
                         bne     rkPause
                         stz     zPaused
-rkDone                  clc
-                        rts
+                        bra     rkPoll
 rkPause                 lda     zPaused
                         bne     rkQuit
                         inc     zPaused
+rkPoll                  short   m
+                        inc     adbPending
+                        long    m
+                        pea     adbComplete|-16
+                        pea     adbComplete
+                        lda     adbTalk
+                        pha
+                        ldx     #$0D09          ; AsyncADBReceive
+                        jsl     $E10000
+                        bcc     rkDone
+                        short   m
+                        stz     adbPending      ; busy, retry next update
+rkWaiting               long    m
                         clc
-                        rts
+rkDone                  rts
 rkQuit                  sec
                         rts
 
+; ADB Toolbox calls back in 8-bit native mode with the buffer pointer
+; at 4,S. The data bank and direct page need not belong to the game.
                         longa   off
-pollADB                 lda     ADB_STATUS
-                        and     #$20
-                        beq     pollDone
-                        lda     ADB_DATA
-                        and     #$08
-                        beq     pollDone
-                        lda     #$C2            ; TALK device 2 register 0
-                        jsr     adbWrite
-                        jsr     adbRead
-                        bcs     pollDone
-                        jsr     keyEvent
-                        jsr     adbRead
-                        bcs     pollDone
-                        jsr     keyEvent
-pollDone                rts
+                        longi   off
+adbComplete             phd
+                        tsc
+                        tcd
+                        lda     [6]
+                        sta     >adbHasData
+                        beq     acEmpty
+                        ldy     #1
+                        lda     [6],y
+                        sta     >adbPacket
+                        iny
+                        lda     [6],y
+                        sta     >adbPacket+1
+acEmpty                 lda     #0
+                        sta     >adbPending     ; publish the packet last
+                        pld
+                        clc
+                        rtl
 
+adbMask                 dc      i1'1'
+adbMode                 ds      1
+adbConfig               ds      3
+adbTalk                 ds      2
+adbPending              dc      i1'0'
+adbHasData              dc      i1'0'
+adbPacket               ds      2
+
+                        longi   on
 keyEvent                cmp     #$FF
                         beq     keyDone
                         pha
@@ -136,31 +186,5 @@ keyUp                   long    m
                         txa
                         trb     zHeld
                         bra     keyReturn
-                        longa   off
-
-; Bound both waits in case a device doesn't reply. M is 8 bits here.
-adbWrite                ldx     #1024
-                        pha
-awBusy                  lda     ADB_STATUS
-                        and     #1
-                        beq     awReady
-                        dex
-                        bne     awBusy
-                        pla
-                        rts
-awReady                 pla
-                        sta     ADB_DATA
-                        rts
-adbRead                 ldx     #1024
-arBusy                  lda     ADB_STATUS
-                        and     #$20
-                        bne     arReady
-                        dex
-                        bne     arBusy
-                        sec
-                        rts
-arReady                 lda     ADB_DATA
-                        clc
-                        rts
                         longa   on
                         END

@@ -1,6 +1,6 @@
 ;-----------------------------------------------------------------------------
 ; globals.asm
-; Defender frame proof for the Apple IIgs
+; Defender for the Apple IIgs
 ;-----------------------------------------------------------------------------
 
 SCREEN_BASE               gequ  $012000
@@ -158,8 +158,6 @@ zSkyFinish                gequ  $3E
 zGroundFinish             gequ  $40
 zHudFinish                gequ  $42
 
-ADB_DATA                  gequ  $E0C026
-ADB_STATUS                gequ  $E0C027
 IN_UP                     gequ  $01
 IN_DOWN                   gequ  $02
 IN_THRUST                 gequ  $04
@@ -168,8 +166,6 @@ IN_FLIP                   gequ  $10
 IN_PAUSE                  gequ  $20
 zHeld                     gequ  $44
 zPressed                  gequ  $46
-zADBStatus                gequ  $48
-zADBMode                  gequ  $4A
 zShipX                    gequ  $4C
 zShipY                    gequ  $4E
 zShipAddress              gequ  $50

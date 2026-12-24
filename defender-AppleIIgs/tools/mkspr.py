@@ -13,8 +13,8 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MRSPRITE = os.environ.get("MRSPRITE", "MrSprite")
 
-# Frames used by the frame proof, named for the sprite bank.
-PROOF_FRAMES = [
+# Sprite bank names and frame indices in the atlas.
+GAME_FRAMES = [
     ("SHIP", 0),
     ("SHIP", 13),
     ("SHIP", 25),
@@ -282,10 +282,10 @@ HUMAN_FRAMES = [(part, n) for part in ("HUMAN", "HUMANL") for n in range(2)]
 
 def write_bank(gif_dir, sprites_dir, names):
     os.makedirs(sprites_dir, exist_ok=True)
-    bank = os.path.join(sprites_dir, "SPRPROOF.asm")
+    bank = os.path.join(sprites_dir, "SPRGAME.asm")
     with open(bank, "w") as out:
-        out.write("                        MCOPY  src/sprites/SPRPROOF.mac\n\n")
-        out.write("SPRPROOF                START  PROOF\n\n")
+        out.write("                        MCOPY  src/sprites/SPRGAME.mac\n\n")
+        out.write("SPRGAME                 START  GAME\n\n")
         out.write("                        USING  VARIABLES\n\n")
         # X selects part, direction, animation and pixel alignment.
         # Keep the indirect jump in the same bank as the compiled sprites.
@@ -423,7 +423,7 @@ def main():
     edge_sprites = {}
     counters = {}
     pictures = [(base, to_indexed(extract_frame(atlas, frames[i], atlas.height), palette))
-                for base, i in PROOF_FRAMES]
+                for base, i in GAME_FRAMES]
     pictures.extend(bomber_frames(atlas, frames, palette))
     for base, pixels in pictures:
         variants = [(base, pixels)]
@@ -460,7 +460,7 @@ def main():
     write_jump(sprites_dir, edge_sprites["SHIP", 0])
     write_sine(sprites_dir)
     write_sparks(sprites_dir)
-    print("Wrote", os.path.join(sprites_dir, "SPRPROOF.asm"))
+    print("Wrote", os.path.join(sprites_dir, "SPRGAME.asm"))
     for base, count in counters.items():
         print(base, count, "frames")
 

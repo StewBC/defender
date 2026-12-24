@@ -13,7 +13,7 @@ __pycache__/
 ._*
 
 # Generated artwork and optional macro listings. The assembler reads
-# src/proof.mac and src/sprites/SPRPROOF.mac directly.
+# src/game.mac and src/sprites/SPRGAME.mac directly.
 /gif/
 /src/sprites/*.asm
 /src/main.mac

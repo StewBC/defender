@@ -1,5 +1,5 @@
                         copy    src/globals.asm
-                        mcopy   src/proof.mac
+                        mcopy   src/game.mac
 
 FRAGMENTS               START   EFFECTS
                         using   GAMEDATA

@@ -1,17 +1,19 @@
                         copy    src/globals.asm
                         mcopy   src/macros.asm
 
-PROOF                   START
+GAME                    START
                         using   GAMEDATA
                         using   VARIABLES
 
-proofRun                entry
+gameRun                 entry
                         jsr     terrainInit
                         jsr     buildScanner
                         jsl     primeSparks
                         jsl     scoresOpen
-                        jsr     audioInit
                         jsr     keyboardInit
+                        bcc     prReady
+                        rts                     ; no keyboard, return to GS/OS
+prReady                 jsr     audioInit
                         jsr     initStars
                         jsr     titleRun
 prStart                 bcs     prQuit

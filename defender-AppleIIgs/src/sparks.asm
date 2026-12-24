@@ -3,7 +3,7 @@
 
 ; Keep the complete effect in the sprite bank. Only direct-page bounds
 ; and counts cross the bank boundary during the chase.
-SPARKS                  START   PROOF
+SPARKS                  START   GAME
                         using   GAMEDATA
 sparkSeed               dc      i2'1'
 sparkX                  ds      SPARK_END

@@ -13,7 +13,7 @@ main                    phb
                         sta     SHR
                         jsr     mainInit
                         jsr     screenInit
-                        jsr     proofRun
+                        jsr     gameRun
 
                         short   m
                         lda     #$41

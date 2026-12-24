@@ -9,7 +9,7 @@ This is an Apple IIgs port of my [2014 Cocoa game](../defender-OSX/), a tribute 
 | `defender.2mg` | Boot from this 10 MB hard disk image. GS/OS starts the game automatically. To play again, open **DEFENDER** in the Finder and double-click the ship. |
 | `defender.po` | Boot your own GS/OS system, then insert this 800K ProDOS-order floppy. Open **DEFENDER.GS** in the Finder and double-click the ship. |
 
-I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. I tested it in [GSSquared](https://github.com/jawaidbazyar2/gssquared) with ROM 01, NTSC, 7.159 MHz and the disk mounted in slot 7, drive 1. I haven't tested it on a real IIgs yet.
+I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. The keyboard controls have been tested in MAME 0.289 with ROM 3 and ROM 01, and in [GSSquared](https://github.com/jawaidbazyar2/gssquared) with ROM 01 at 7.159 MHz.
 
 ## Controls
 
@@ -85,6 +85,6 @@ MRSPRITE = tools/MrSprite_v1.0a/Src/MrSprite
 
 ### Make an 800K floppy
 
-From `defender-AppleIIgs/`, run `make floppy` to build just the floppy. The sounds are part of the executable. The game, Finder icon and window layout fit on one disk with 217 KiB free.
+From `defender-AppleIIgs/`, run `make floppy` to build just the floppy. The sounds are part of the executable. The game, Finder icon and window layout fit on one disk with about 214 KiB free.
 
 To distribute both versions, run `make release`. Use `dist/defender.2mg` and `dist/defender.po` for the release.
