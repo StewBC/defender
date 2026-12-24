@@ -9,7 +9,7 @@ This is an Apple IIgs port of my [2014 Cocoa game](../defender-OSX/), a tribute 
 | `defender.2mg` | Boot from this 10 MB hard disk image. GS/OS starts the game automatically. To play again, open **DEFENDER** in the Finder and double-click the ship. |
 | `defender.po` | Boot your own GS/OS system, then insert this 800K ProDOS-order floppy. Open **DEFENDER.GS** in the Finder and double-click the ship. |
 
-I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. The keyboard controls have been tested in MAME 0.289 with ROM 3 and ROM 01, and in [GSSquared](https://github.com/jawaidbazyar2/gssquared) with ROM 01 at 7.159 MHz. I also tested this on my real Apple IIgs, ROM3.
+I recommend an accelerated IIgs running at **7 MHz or faster**. The game targets 60 frames per second and slows down at the stock 2.8 MHz. The keyboard controls have been tested in MAME 0.289 with ROM 3 and ROM 01, and on my real ROM 3 Apple IIgs.
 
 ## Controls
 
@@ -55,11 +55,14 @@ The build generates the sprite code, assembles and links `DEFENDER`, then adds i
 | --- | --- |
 | `make dsk` | Build the bootable hard disk image `defender.2mg`. |
 | `make floppy` | Build the 800K ProDOS-order floppy image `defender.po` for use with a separate GS/OS startup disk. |
-| `make test` | Build and launch the playable disk in `/Applications/GSSquared.app`. A fresh checkout uses the stock clock. Select 7.159 MHz in the emulator for normal play. |
+| `make test` | Boot the playable disk in a 960×720 MAME window using Apple IIgs ROM 3, 4 MB RAM and a CFFA2 in slot 7. |
+| `make test-gs` | Launch the playable disk in `/Applications/GSSquared.app` using `appleIIgs/defender.gs2` if present, otherwise the built-in ROM 01 machine. |
 | `make release` | Create fresh copies of both images in `dist/` with no saved scores. Leave the playable disks alone. |
 | `make clean` | Remove the executable, build products and all four disk images. |
 
-**Keep a copy of your played disk** before rebuilding or cleaning. `make dsk`, `make floppy` and `make test` reuse an up-to-date image. Rebuilding an image replaces any scores on it.
+For `make test`, install MAME and configure the ROMs for `apple2gs` and `cffa2`. Put `mame` on your `PATH` or set `MAME = /absolute/path/to/mame` in `local.mk`. [GSSquared](https://github.com/jawaidbazyar2/gssquared) 1.2.2194 returns to Finder at startup because it does not implement the keyboard service request commands.
+
+**Keep a copy of your played disk** before rebuilding or cleaning. `make dsk`, `make floppy`, `make test` and `make test-gs` reuse an up-to-date image. Rebuilding an image replaces any scores on it.
 
 ### Build Mr Sprite on macOS
 

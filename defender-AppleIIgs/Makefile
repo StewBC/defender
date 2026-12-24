@@ -14,13 +14,14 @@ FLOPPY := defender.po
 RELEASE_DISK := dist/defender.2mg
 RELEASE_FLOPPY := dist/defender.po
 CADIUS := cadius
+MAME ?= mame
 PYTHON ?= $(or $(wildcard tools/.venv/bin/python),python3)
 export MRSPRITE ?= MrSprite
 
 SOURCES := src/main.asm src/screen.asm src/game.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/vars.asm src/sprites/SPRGAME.asm src/title.asm src/scores.asm src/sparks.asm src/frags.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
 OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT obj/kbdmode.ROOT
 
-.PHONY: all sound art dsk floppy release test macros clean
+.PHONY: all sound art dsk floppy release test test-gs macros clean
 
 all: $(PROGRAM)
 
@@ -112,7 +113,13 @@ $(DISK) $(RELEASE_DISK): $(TEMPLATE_DISK)
 $(FLOPPY) $(RELEASE_FLOPPY):
 	$(PYTHON) tools/mkdisk.py "$(CADIUS)" "$@"
 
+# Keep MAME's configuration and NVRAM with the other build products.
 test: dsk
+	mkdir -p "$(TARGETOBJDIR)/mame"
+	cd "$(TARGETOBJDIR)/mame" && "$(MAME)" apple2gs -window -nomaximize -resolution 960x720 \
+		-skip_gameinfo -ramsize 4M -sl7 cffa2 -hard1 "$(CURDIR)/$(DISK)"
+
+test-gs: dsk
 ifneq ($(wildcard appleIIgs/defender.gs2),)
 	/Applications/GSSquared.app/Contents/MacOS/GSSquared "$(CURDIR)/appleIIgs/defender.gs2" --no-quit-confirm
 else
