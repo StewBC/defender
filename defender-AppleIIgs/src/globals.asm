@@ -93,8 +93,8 @@ HUMAN_H                   gequ  8
 HUMAN_W                   gequ  3
 FATAL_TICKS               gequ  100
 BOLT_END                  gequ  8*2
-; Flight bands, wave captions and a turn or GAME OVER message.
-RANGE_END                 gequ  ACTOR_END+BOLT_END+BOMB_END+6+8+2
+; Flight bands, wave captions, turn or GAME OVER, rescue scores.
+RANGE_END                 gequ  ACTOR_END+BOLT_END+BOMB_END+6+8+2+2
 TALLY_TITLE               gequ  $08
 TALLY_COMPLETE            gequ  $10
 TALLY_BONUS               gequ  $20

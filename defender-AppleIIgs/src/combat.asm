@@ -125,6 +125,7 @@ beginTurn               lda     twoPlayer
                         lda     #120
                         sta     turnLeft
 placeShip               stz     hasScored
+                        jsr     clearAwards
                         jsr     playerInit
                         stz     zDebris
                         jsr     resetBombers
@@ -416,7 +417,7 @@ csLive                  lda     zHyper
                         rts
 csDone                  rts
 
-; Stop flight on a clear. Run the last bursts and human steps with
+; Stop flight on a clear. Let bursts and rescue scores finish with
 ; the ship held still. A simultaneous death takes precedence above.
 clearHold               jsr     engineOff
                         jsr     clearFire
@@ -426,6 +427,7 @@ clearHold               jsr     engineOff
 ; A final fall can coincide with the last enemy burst. Give the
 ; loss its next update, then finish the debris before the tally.
                         lda     zDebris
+                        ora     awardEnd
                         bne     chWait
                         lda     zHumans
                         ora     zGone

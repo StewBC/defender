@@ -56,7 +56,7 @@ src/sprites/SPRGAME.asm: tools/mkspr.py tools/palette.txt assets/sprites.png ass
 $(SPRITE_TABLES): src/sprites/SPRGAME.asm ;
 
 obj/screen.ROOT: src/scanner.asm
-obj/game.ROOT: src/tally.asm src/sprites/edges.asm
+obj/game.ROOT: src/tally.asm src/awards.asm src/sprites/edges.asm
 obj/logo.ROOT: src/sprites/logo.asm
 obj/intro.ROOT: src/sprites/intro.asm
 obj/demo.ROOT: src/sprites/demo.asm

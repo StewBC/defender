@@ -30,14 +30,14 @@ nextOsc                 ds      16
 pageIndex               ds      16
 docPage                 ds      16
 newStream               ds      16
+streamLife              ds      16
 laserCurrent            ds      2
 
 audioInit               entry
                         php
                         sei
                         short   m
-aiBusy                  lda     DOCCTL
-                        bmi     aiBusy
+                        jsr     docReady
                         lda     SYSVOL
                         and     #15
                         sta     master
@@ -49,7 +49,7 @@ aiBusy                  lda     DOCCTL
                         lda     #$E1
                         sta     DOCLO
                         lda     #62
-                        sta     DOCDATA
+                        jsr     docWrite
                         ldx     #17
 aiSetup                 txa
                         sta     DOCLO
@@ -57,22 +57,22 @@ aiSetup                 txa
                         cpx     #ENGINE
                         bcc     aiRate
                         lda     #80             ; 4113 Hz, four-second engine
-aiRate                  sta     DOCDATA
+aiRate                  jsr     docWrite
                         txa
                         ora     #$20
                         sta     DOCLO
                         lda     #0
-                        sta     DOCDATA
+                        jsr     docWrite
                         txa
                         ora     #$40
                         sta     DOCLO
                         lda     #GAIN
-                        sta     DOCDATA
+                        jsr     docWrite
                         txa
                         ora     #$80
                         sta     DOCLO
                         lda     #0
-                        sta     DOCDATA
+                        jsr     docWrite
                         txa
                         ora     #$C0
                         sta     DOCLO
@@ -80,7 +80,7 @@ aiRate                  sta     DOCDATA
                         cpx     #ENGINE
                         bcc     aiSize
                         lda     #$36
-aiSize                  sta     DOCDATA
+aiSize                  jsr     docWrite
                         dex
                         bpl     aiSetup
 
@@ -112,6 +112,7 @@ aiWorld                 lda     >pcmworldexplode+2048,x
                         inx
                         cpx     #2048
                         bcc     aiWorld
+                        jsr     docReady
                         lda     master
                         sta     DOCCTL
                         plp
@@ -134,11 +135,22 @@ upByte                  lda     [zTemp00],y
                         bcc     upByte
                         rts
 
+; The Sound GLU can still be busy when an accelerated CPU changes
+; the address or access mode. Finish each register transaction,
+; including the read triggered by fetching the pipelined byte.
+docReady                lda     DOCCTL
+                        bmi     docReady
+                        rts
+
 docRead                 sta     DOCLO
                         lda     DOCDATA         ; discard previous latch
-drWait                  lda     DOCCTL
-                        bmi     drWait
+                        jsr     docReady
                         lda     DOCDATA
+                        bra     docFinish
+docWrite                sta     DOCDATA
+docFinish               pha
+                        jsr     docReady
+                        pla
                         rts
 
 ; Two passes catch a swap during the first pass.
@@ -148,7 +160,7 @@ haOsc                   txa
                         ora     #$A0
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
                         dex
                         bpl     haOsc
                         dey
@@ -166,7 +178,7 @@ audioExit               entry
                         lda     #$E1
                         sta     DOCLO
                         lda     savedCount
-                        sta     DOCDATA
+                        jsr     docWrite
                         plp
                         longa   on
                         rts
@@ -215,6 +227,19 @@ play                    tay
 ; Always finish on the odd oscillator. An even one-shot would
 ; retrigger with its partner still in swap mode.
                         lda     clipBlocks,y
+; The DOC should halt itself. Keep a deadline even after the last
+; refill in case a swap leaves either channel playing. Allow 14
+; refreshes per 2048-byte block (13.66 at 60 Hz), plus the trigger.
+                        asl     a
+                        sta     streamLife,x
+                        asl     a
+                        asl     a
+                        asl     a
+                        sec
+                        sbc     streamLife,x
+                        inc     a
+                        sta     streamLife,x
+                        lda     clipBlocks,y
                         dec     a
                         sta     blocksLeft,x
                         and     #1
@@ -243,33 +268,41 @@ plOne                   pha
 
 stopStream              stz     blocksLeft,x
                         stz     newStream,x
+                        stz     streamLife,x
+                        phy
                         php
                         sei
                         short   m
                         lda     master
                         sta     DOCCTL
-                        txa
+; An odd oscillator can swap back to the even one between the two
+; writes. As in haltAll, disarm swap on both, then halt both again.
+                        ldy     #2
+ssPass                  txa
                         ora     #$A0
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
                         txa
                         ora     #$A1
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
                         txa
                         ora     #$A2
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
                         txa
                         ora     #$A3
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
+                        dey
+                        bne     ssPass
                         plp
                         longa   on
+                        ply
                         rts
 
 ; Y is the right oscillator, A the control byte. Arm a halted
@@ -282,24 +315,24 @@ setPair                 php
                         ora     #$80
                         sta     DOCLO
                         lda     docPage,x
-                        sta     DOCDATA
+                        jsr     docWrite
                         tya
                         ora     #$82
                         sta     DOCLO
                         lda     docPage,x
-                        sta     DOCDATA
+                        jsr     docWrite
                         tya
                         ora     #$A0
                         sta     DOCLO
                         pla
-                        sta     DOCDATA
+                        jsr     docWrite
                         pha
                         tya
                         ora     #$A2
                         sta     DOCLO
                         pla
                         ora     #$10
-                        sta     DOCDATA
+                        jsr     docWrite
                         plp
                         longa   on
                         rts
@@ -312,7 +345,13 @@ audioPump               entry
                         phx
                         phy
                         ldx     #WORLD
-apStream                lda     blocksLeft,x
+apStream                lda     streamLife,x
+                        beq     apNext
+                        dec     streamLife,x
+                        bne     apCheck
+                        jsr     stopStream
+                        bra     apNext
+apCheck                 lda     blocksLeft,x
                         beq     apNext
 ; A wave lasts 13.6 refreshes. Let its trigger frame finish before
 ; starting the eight transfers. A superseded cue costs no copies.
@@ -412,6 +451,7 @@ rfCopy                  lda     master
                         aif     &n<256,^PAGE
                         phk
                         plb
+                        jsr     docReady
                         lda     master
                         sta     DOCCTL
                         long    m
@@ -458,41 +498,57 @@ enChange                cmp     engineGain
                         lda     #$40+ENGINE
                         sta     DOCLO
                         lda     engineGain
-                        sta     DOCDATA
+                        jsr     docWrite
                         lda     #$41+ENGINE
                         sta     DOCLO
                         lda     engineGain
-                        sta     DOCDATA
+                        jsr     docWrite
                         beq     enStop
                         cpx     #0
                         bne     enReturn
                         lda     #$A0+ENGINE
                         sta     DOCLO
                         lda     #0
-                        sta     DOCDATA
+                        jsr     docWrite
                         lda     #$A1+ENGINE
                         sta     DOCLO
                         lda     #$10
-                        sta     DOCDATA
+                        jsr     docWrite
                         bra     enReturn
 enStop                  lda     #$A0+ENGINE
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
                         lda     #$A1+ENGINE
                         sta     DOCLO
                         lda     #1
-                        sta     DOCDATA
+                        jsr     docWrite
 enReturn                plp
                         longa   on
 enDone                  rts
 
 matchSound              entry
-                        jsr     engineOff
+; A fresh match owns the whole DOC. Do not rely on the previous
+; match's engine gain or laser flag to identify running oscillators.
+                        php
+                        sei
+                        short   m
+                        lda     master
+                        sta     DOCCTL
+                        jsr     haltAll
+                        plp
+                        longa   on
+                        stz     engineGain
+                        stz     laserCurrent
                         ldx     #WORLD
-                        jsr     stopStream
-                        ldx     #SHIP
-                        jsr     stopStream
+msClear                 stz     streamLife,x
+                        stz     blocksLeft,x
+                        stz     newStream,x
+                        dex
+                        dex
+                        dex
+                        dex
+                        bpl     msClear
                         lda     #SFX_START
                         jmp     playEffect
 

@@ -8,7 +8,7 @@ import sys
 from PIL import Image
 from mkfx import fragments, nearest
 from mkintro import emit, word
-from mkspr import extract_frame, load_palette, plist_frames, to_indexed
+from mkspr import award_inks, extract_frame, load_palette, plist_frames, to_indexed
 from mktitle import ASSETS, PLIST, ROOT, caption
 
 # Zero-based 30 Hz ticks from WCDemo and the NeXT demo.h.
@@ -162,10 +162,7 @@ def scene(t):
     for event, row in ((CATCH, CATCH_Y), (LAND, GROUND-9)):
         age = t-event
         if 0 <= age < 45:
-            for i, c in enumerate("500"):
-                ink = 7 if age//2 % 3 == i else (2 if i == 0 else 6)
-                if age >= 27:
-                    ink = 9 if age >= 36 else (1 if ink == 7 else 12)
+            for i, (c, ink) in enumerate(zip("500", award_inks(500, age))):
                 moving.append((TARGET-30+i*6, row-3, pixels(caption(c, ink))))
 
     hull = sprite((0, 13, 25)[t//2 % 3])

@@ -214,7 +214,7 @@ fhLand                  jsr     whReset
                         lda     #CUE_HUMAN+SFX_WESSELS
                         jsr     queueCue
                         lda     #250
-                        jsr     addScore
+                        jmp     showAward
 fhDone                  rts
 fhLost                  lda     smartActive
                         bne     fhSilent
@@ -248,6 +248,6 @@ caLand                  sta     sprY,x
                         lda     #CUE_RETURN+SFX_WESSELS
                         jsr     queueCue
 awardRescue             lda     #500
-                        jsr     addScore
+                        jmp     showAward
 caDone                  rts
                         END

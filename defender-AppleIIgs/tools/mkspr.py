@@ -313,6 +313,20 @@ def write_bank(gif_dir, sprites_dir, names):
         out.write("                        END\n")
 
 
+def award_inks(points, age):
+    """Three digit colours at the original 30 Hz demo/game cadence."""
+    if points == 500:
+        inks = [2, 6, 6]
+        inks[age//2 % 3] = 7
+    else:
+        inks = [(6, 4, 1, 2, 7, 5, 3)[(age+1)//2 % 7]] * 3
+    if age >= 36:
+        return [9] * 3
+    if age >= 27:
+        return [1 if ink == 7 else 12 for ink in inks]
+    return inks
+
+
 def write_digits(out):
     """Opaque 8-pixel cells, four-bit ink masks, padded to 32 bytes per digit."""
     atlas = Image.open(os.path.join(ROOT, "assets/font.png")).convert("RGBA")
@@ -329,6 +343,24 @@ def write_digits(out):
         data = bytes(a * 16 + b for a, b in zip(pix[::2], pix[1::2]))
         label = "scoreDigits" if not i else ""
         out.write(f"{label:24}dc      h'{data.hex().upper()}'\n")
+
+    # Both X alignments, three byte columns per digit for edge clipping.
+    for points in (500, 250):
+        for shift in (0, 1):
+            cell = Image.new("L", (18, 7))
+            for i, ch in enumerate(str(points)):
+                digit = extract_frame(atlas, glyphs[ch], atlas.height)
+                cell.paste(digit.getchannel("A").point(lambda a: 15 if a >= 16 else 0),
+                           (6*i+shift, 0))
+            data = bytes(cell.getpixel((x, y))*16 + cell.getpixel((x+1, y))
+                         for x in range(0, 18, 2) for y in range(7))
+            label = f"award{points}" if not shift else ""
+            out.write(f"{label:24}dc      h'{data.hex().upper()}'\n")
+    for points in (500, 250):
+        for age in range(45):
+            label = f"inks{points}" if not age else ""
+            data = bytes(ink*17 for ink in award_inks(points, age) + [0])
+            out.write(f"{label:24}dc      h'{data.hex().upper()}'\n")
 
     # Four pixels per word, seven words per column. Use the atlas
     # advances, including the wide M, T and W. The first digit begins

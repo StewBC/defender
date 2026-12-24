@@ -838,7 +838,12 @@ brInclude               anop
                         ldx     #MESSAGE_ROWS
                         jsr     addRange
 brRoster                anop
+                        lda     awardEnd
+                        ora     awardBottom
+                        beq     brActors
+                        jsr     awardRange
 ; On a roster reset visit the old high-water mark once more.
+brActors                anop
                         lda     zSwarmEnd
                         cmp     zSwarmPainted
                         bcs     brBound
@@ -1202,7 +1207,11 @@ cgWait                  stx     zRangeIndex
                         tax
                         jsr     waitBand
                         jsr     paintGroup
-                        lda     zGroup
+; Like WCScoreFX, keep the digits visible over the engine flame.
+                        lda     zPeople
+                        bpl     cgMessage
+                        jsr     drawAwards
+cgMessage               lda     zGroup
                         bit     #MESSAGE_ROWS
                         beq     cgSample
                         jsr     showTurn
@@ -1336,6 +1345,10 @@ pgClear                 dey
                         ply
                         bne     pgClear
 pgHumans                lda     zPeople
+                        bpl     pgWalk
+                        jsr     eraseAwards
+                        lda     zPeople
+pgWalk                  and     #$03FF
                         beq     pgStars
                         jsr     eraseHumans
 pgStars                 lda     zGroup
@@ -1429,6 +1442,7 @@ pgStep                  iny
                         iny
                         bra     pgSwarm
 pgPersons               lda     zPeople
+                        and     #$03FF
                         beq     pgBullets
                         jsr     drawHumans
 pgBullets               lda     zBombMask
@@ -2057,5 +2071,6 @@ edgeRows                sta     zTemp02
                         rts
 
                         copy    src/tally.asm
+                        copy    src/awards.asm
                         copy    src/sprites/edges.asm
                         END
