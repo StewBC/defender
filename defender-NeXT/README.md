@@ -4,7 +4,7 @@ This is a NeXTSTEP port of my [2014 Cocoa version](../defender-OSX/), a tribute 
 
 ## Choose a download
 
-Choose one archive from the [NeXTSTEP releases](https://github.com/StewBC/defender-NeXT/releases).
+Choose one of the two NeXTSTEP archives from the [latest Defender release](https://github.com/StewBC/defender/releases/latest).
 
 | Archive | Use it to | Contents |
 | --- | --- | --- |
