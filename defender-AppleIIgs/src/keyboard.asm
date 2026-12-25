@@ -119,7 +119,8 @@ rkQuit                  sec                                                    ;
 ; at 4,S. The data bank and direct page need not belong to the game.
                         longa   off                                            ; Match the widths set by the Toolbox
                         longi   off
-adbComplete             phd                                                    ; Save the caller's two-byte direct page
+adbComplete             entry
+                        phd                                                    ; Save the caller's two-byte direct page
                         tsc                                                    ; Copy the stack pointer into A
                         tcd                                                    ; Use the stack as our temporary direct page
                         lda     [6]                                            ; PHD moved the buffer pointer from 4 to 6
@@ -145,8 +146,10 @@ adbTalk                 entry
                         ds      2                                              ; TALK command shared with kbdmode
 adbPending              entry
                         dc      i1'0'                                          ; Nonzero until the callback finishes
-adbHasData              dc      i1'0'                                          ; A completed packet is waiting for readKeys
-adbPacket               ds      2                                              ; Two raw keyboard transitions
+adbHasData              entry
+                        dc      i1'0'                                          ; A completed packet is waiting for readKeys
+adbPacket               entry
+                        ds      2                                              ; Two raw keyboard transitions
 
 ; A has one raw ADB byte. Bit 7 distinguishes a release from a press. Match
 ; the remaining seven bits to a physical key, keeping the matching game

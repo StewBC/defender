@@ -32,6 +32,12 @@ To rescue a human, shoot the lander carrying the human, catch the human as they 
 
 For high scores, use **A** and **Z** to choose a letter and **Space** to enter the letter. Today's scores reset each time you launch the game. All-time scores are saved in `DEFENDER.HI` beside the application.
 
+## ADBTEST keyboard diagnostic
+
+[ADBTEST](adbtest/README.md) is a companion utility that uses Defender's Apple Desktop Bus keyboard routines. It shows each key press and release, marks the keys held down together and counts keyboard replies per second. Tap **S** to compare polling with keyboard service requests (SRQs) off and on. Defender plays with them off.
+
+Run `make adbtest` from `defender-AppleIIgs/` to build both diagnostic disks. The [ADBTEST guide](adbtest/README.md) explains how to try the same sequence of keys in both modes and read the results.
+
 ## Build from source on macOS
 
 Install GNU Make, Python 3.9 or later and the following tools.
@@ -60,7 +66,8 @@ The build generates the sprite code, assembles and links `DEFENDER`, then adds i
 | `make test` | Boot the playable disk in a 960×720 MAME window using Apple IIgs ROM 3, 4 MB RAM and a CFFA2 in slot 7. |
 | `make test-gs` | Launch the playable disk in `/Applications/GSSquared.app` using `appleIIgs/defender.gs2` if present, otherwise the built-in ROM 01 machine. |
 | `make release` | Create fresh copies of both images in `dist/` with no saved scores. Leave the playable disks alone. |
-| `make clean` | Remove the executable, build products and all four disk images. |
+| `make adbtest` | Build the companion utility and create `dist/adbtest.2mg` and `dist/adbtest.po`. |
+| `make clean` | Remove build products and disk images for both Defender and ADBTEST. |
 
 For `make test`, install MAME and configure the ROMs for `apple2gs` and `cffa2`. Put `mame` on your `PATH` or set `MAME = /absolute/path/to/mame` in `local.mk`. [GSSquared](https://github.com/jawaidbazyar2/gssquared) 1.2.2194 returns to Finder at startup because it does not implement the keyboard service request commands.
 

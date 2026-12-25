@@ -21,7 +21,7 @@ export MRSPRITE ?= MrSprite
 SOURCES := src/main.asm src/screen.asm src/game.asm src/wave.asm src/bomber.asm src/swarm.asm src/baiter.asm src/humans.asm src/combat.asm src/special.asm src/keyboard.asm src/player.asm src/laser.asm src/terrain.asm src/data.asm src/vars.asm src/sprites/SPRGAME.asm src/title.asm src/scores.asm src/sparks.asm src/frags.asm src/intro.asm src/logo.asm src/demo.asm src/script.asm src/audio.asm
 OBJECTS := $(patsubst src/%.asm,obj/%.ROOT,$(SOURCES)) obj/samples.ROOT obj/kbdmode.ROOT
 
-.PHONY: all sound art dsk floppy release test test-gs macros clean
+.PHONY: all sound art dsk floppy release adbtest test test-gs macros clean
 
 all: $(PROGRAM)
 
@@ -113,6 +113,10 @@ $(DISK) $(RELEASE_DISK): $(TEMPLATE_DISK)
 $(FLOPPY) $(RELEASE_FLOPPY):
 	$(PYTHON) tools/mkdisk.py "$(CADIUS)" "$@"
 
+# The keyboard diagnostic builds independently of the game and its artwork.
+adbtest:
+	$(MAKE) -f adbtest/Makefile PYTHON="$(PYTHON)" CADIUS="$(CADIUS)"
+
 # Keep MAME's configuration and NVRAM with the other build products.
 test: dsk
 	mkdir -p "$(TARGETOBJDIR)/mame"
@@ -127,4 +131,4 @@ else
 endif
 
 clean:
-	rm -rf obj gif $(PROGRAM) $(DISK) $(FLOPPY) $(RELEASE_DISK) $(RELEASE_FLOPPY) $(LINKER_SCRIPT) debug.map
+	rm -rf obj gif $(PROGRAM) $(DISK) $(FLOPPY) $(RELEASE_DISK) $(RELEASE_FLOPPY) dist/adbtest.2mg dist/adbtest.po $(LINKER_SCRIPT) debug.map

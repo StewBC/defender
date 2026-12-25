@@ -90,7 +90,8 @@ ptDone                  rts
 ptUnknown               lda     #$F001                                         ; No reliable starting state to restore
                         sec                                                    ; Signal the error in carry
                         rts
-settleADB               lda     #2                                             ; Allow two raster wraps
+settleADB               entry
+                        lda     #2                                             ; Allow two raster wraps
                         jmp     waitRaster                                     ; Share the same wait on entry and exit
 
 ; Verify the takeover before starting the game.
@@ -182,7 +183,8 @@ psEmpty                 lda     #$F004                                         ;
 ; Apple requires SRQPoll before enableSRQ. Inspect the ROM 01/03
 ; service request list. A matching entry is already sufficient.
 ; Where absent, register only for the handoff, after gameplay has ended.
-ensureOwner             lda     >$E10FD8                                       ; Read the ROM's SRQ list count using bank $E1
+ensureOwner             entry
+                        lda     >$E10FD8                                       ; Read the ROM's SRQ list count using bank $E1
                         and     #255                                           ; The count occupies just one byte
                         cmp     #17                                            ; There are only 16 possible device addresses
                         bcs     pgBad                                          ; Refuse to walk beyond the end of the list
@@ -217,7 +219,8 @@ duringHandoff           clc                                                    ;
 
 ; Keep the callback resident until the Toolbox releases our entry.
 ; Never delete another owner's entry, even when it is also the keyboard.
-releaseOwner            lda     ownEntry                                       ; Did we add an entry during this handoff?
+releaseOwner            entry
+                        lda     ownEntry                                       ; Did we add an entry during this handoff?
                         beq     pmEnd                                          ; Leave existing system entries alone
 pmAgain                 lda     keyAddress                                     ; Try to remove the entry for this keyboard
                         pha
@@ -241,7 +244,8 @@ ownEntry                entry
 ; TALK register 3 reads the device settings. Set a marker for an empty
 ; reply and let the completion routine replace it. A busy Toolbox did not
 ; accept our request, so there is no callback to wait for in that case.
-readReg3                lda     #10                                            ; Allow ten attempts for a busy controller
+readReg3                entry
+                        lda     #10                                            ; Allow ten attempts for a busy controller
                         sta     regRetries                                     ; Keep the count across Toolbox calls
 orAgain                 lda     #$FFFF                                         ; Start with the empty reply marker
                         sta     register3
