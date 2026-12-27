@@ -48,8 +48,19 @@ prMove                  inc     zFrame                                         ;
                         jsr     chase                                          ; Erase and paint behind the beam
                         jsr     endFrame                                       ; Record the finish time for this update
                         jmp     prLoop                                         ; Wait for another refresh
-prQuit                  jsr     audioExit                                      ; Silence the DOC before leaving
+prQuit                  jsr     audioExit                                      ; Stop the engine and all four voices
+                        lcla    &floppy
+&floppy                 seta    BOOTDISK
+                        aif     &floppy=1,.restart
                         jmp     keyboardExit                                   ; Return through the keyboard cleanup code
+                        ago     .done
+.restart                anop
+; The boot floppy has no Finder. Keep the keyboard and both score tables.
+                        jsr     screenInit                                     ; Clear the display behind a black palette
+                        stz     zPaused
+                        stz     zFrame
+                        bra     prReady                                        ; Restore the DOC and start the title again
+.done                   anop
 
 ; The flight that set zGameOver already retired every actor through
 ; the overlap scan. Keep the world fixed until this player is done.

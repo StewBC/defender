@@ -7,6 +7,7 @@ This is an Apple IIgs port of my [2014 Cocoa game](../defender-OSX/), a tribute 
 | Image | How to play |
 | --- | --- |
 | `defender.2mg` | Boot from this 10 MB hard disk image. GS/OS starts the game automatically. To play again, open **DEFENDER** in the Finder and double-click the ship. |
+| `defender800.2mg` | Boot directly from this 800K floppy in the first 3.5-inch drive. It includes GS/OS and starts Defender automatically. |
 | `defender.po` | Boot your own GS/OS system, then insert this 800K ProDOS-order floppy. Open **DEFENDER.GS** in the Finder and double-click the ship. |
 
 Defender runs on a stock **2.8 MHz Apple IIgs**. Some slowdown may occur during busy scenes. An accelerator can improve performance. The game targets 60 frames per second and has been tested successfully on a ROM 3 Apple IIgs with a **14 MHz AppleSqueezer**.
@@ -26,7 +27,7 @@ Press **1** or **2** on the title screen, in the Hall of Fame or during the demo
 | **Space** | Fire one laser shot per press |
 | **P** | Detonate a smart bomb |
 | **Q** | Hyperspace |
-| **Esc** | Pause. Press **Esc** again to quit to the Finder or any other key to resume. |
+| **Esc** | Pause. Press any other key to resume. A second **Esc** returns to the title on the bootable floppy or quits to the Finder on the other disks. |
 
 To rescue a human, shoot the lander carrying the human, catch the human as they fall and fly down until their feet touch the ground.
 
@@ -44,6 +45,7 @@ Install GNU Make, Python 3.9 or later and the following tools.
 
 - [Golden Gate](https://juiced.gs/store/golden-gate/) provides the `iix` command. Install the ORCA/M assembler and linker from [Opus II](https://juiced.gs/store/opus-ii-software/) into Golden Gate.
 - [Cadius](https://github.com/mach-kernel/cadius) builds the GS/OS disk. I used version 1.4.6.
+- `make bootfloppy` and `make release` also need the [LZ4](https://github.com/lz4/lz4) command-line tool. Install it with `brew install lz4`.
 - [Mr Sprite](https://www.brutaldeluxe.fr/products/crossdevtools/mrsprite/) converts the sprites to assembly. [Build the macOS version](#build-mr-sprite-on-macos) from Brutal Deluxe's original v1.0a source with the patch included here.
 
 With `iix`, `cadius` and `MrSprite` on your `PATH`, run these commands from the repository root.
@@ -62,16 +64,17 @@ The build generates the sprite code, assembles and links `DEFENDER`, then adds i
 | Command | Result |
 | --- | --- |
 | `make dsk` | Build the bootable hard disk image `defender.2mg`. |
+| `make bootfloppy` | Build the playable `defender800.2mg` and refresh `dist/defender800.2mg` with no saved scores. |
 | `make floppy` | Build the 800K ProDOS-order floppy image `defender.po` for use with a separate GS/OS startup disk. |
 | `make test` | Boot the playable disk in a 960×720 MAME window using Apple IIgs ROM 3, 4 MB RAM and a CFFA2 in slot 7. |
 | `make test-gs` | Launch the playable disk in `/Applications/GSSquared.app` using `appleIIgs/defender.gs2` if present, otherwise the built-in ROM 01 machine. |
-| `make release` | Create fresh copies of both images in `dist/` with no saved scores. Leave the playable disks alone. |
+| `make release` | Create all three Defender images in `dist/` with no saved scores. Leave the playable disks alone. |
 | `make adbtest` | Build the companion utility and create `dist/adbtest.2mg` and `dist/adbtest.po`. |
 | `make clean` | Remove build products and disk images for both Defender and ADBTEST. |
 
 For `make test`, install MAME and configure the ROMs for `apple2gs` and `cffa2`. Put `mame` on your `PATH` or set `MAME = /absolute/path/to/mame` in `local.mk`. [GSSquared](https://github.com/jawaidbazyar2/gssquared) 1.2.2194 returns to Finder at startup because it does not implement the keyboard service request commands.
 
-**Keep a copy of your played disk** before rebuilding or cleaning. `make dsk`, `make floppy`, `make test` and `make test-gs` reuse an up-to-date image. Rebuilding an image replaces any scores on it.
+**Keep a copy of your played disk** before rebuilding or cleaning. `make dsk`, `make bootfloppy`, `make floppy`, `make test` and `make test-gs` reuse an up-to-date image. Rebuilding an image replaces any scores on it.
 
 ### Build Mr Sprite on macOS
 
@@ -97,6 +100,10 @@ MRSPRITE = tools/MrSprite_v1.0a/Src/MrSprite
 
 ### Make an 800K floppy
 
-From `defender-AppleIIgs/`, run `make floppy` to build just the floppy. The sounds are part of the executable. The game, Finder icon and window layout fit on one disk with about 214 KiB free.
+From `defender-AppleIIgs/`, run `make bootfloppy` to build a self-booting floppy. Play from `defender800.2mg` in the project directory. Each run creates a fresh `dist/defender800.2mg` for distribution.
 
-To distribute both versions, run `make release`. Use `dist/defender.2mg` and `dist/defender.po` for the release.
+The build copies the minimal GS/OS template from `appleIIgs/defender800.2mg` and adds `DEFENDER.SYS16`. The game unpacks the demo and explosion tables into RAM once at startup. All sound effects are included and about 25 KiB remains free for scores. This disk has no Finder.
+
+Run `make floppy` for a data floppy to use with your own GS/OS system. The game, Finder icon and window layout fit on one disk with about 214 KiB free.
+
+To distribute all three versions, run `make release`. Use `dist/defender.2mg`, `dist/defender800.2mg` and `dist/defender.po`.

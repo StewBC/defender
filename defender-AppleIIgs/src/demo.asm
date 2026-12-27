@@ -190,5 +190,6 @@ dpDone                  sty     undoEnd                                        ;
                         plb                                                    ; Give the caller its own data bank back
                         rtl
 
+demoTables              entry                                                  ; Startup address for the boot floppy
                         copy    src/sprites/demo.asm                           ; Shared artwork and space for both undo lists
                         END

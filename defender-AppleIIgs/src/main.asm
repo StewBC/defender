@@ -8,6 +8,7 @@ MAIN                    START                                                  ;
 
                         using   VARIABLES                                      ; Let Orca/M resolve labels in the data segment
 
+gameStart               entry                                                  ; Startup address for the boot floppy
 main                    phb                                                    ; Save the caller's data bank
                         phk                                                    ; Push the bank our code is running in
                         plb                                                    ; Pull it into the data bank register

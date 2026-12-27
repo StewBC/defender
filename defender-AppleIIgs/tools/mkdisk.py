@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a bootable GS/OS hard disk or a standalone 800K ProDOS data disk."""
+"""Build either GS/OS boot disk or the 800K ProDOS data disk."""
 
 import argparse
 from pathlib import Path
@@ -54,14 +54,16 @@ def finder_layout(floppy):
     return window + entries
 
 
-def build(cadius, template, output):
-    floppy = template is None
-    name = "DEFENDER.GS" if floppy else "DEFENDER"
+def build(cadius, template, output, boot_floppy=False):
+    data_floppy = template is None
+    name = "DEFENDER.GS" if data_floppy else "DEFENDER"
+    if boot_floppy:
+        name = "DEFENDER800"
     volume = "/" + name
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent.resolve()) as tmp:
         stage = Path(tmp)
-        disk = stage / ("defender.po" if floppy else "defender.2mg")
+        disk = stage / ("defender.po" if data_floppy else "defender.2mg")
 
         def run(command, *args):
             result = subprocess.run([cadius, command, disk, *args], check=True,
@@ -73,7 +75,12 @@ def build(cadius, template, output):
             return result.stdout
 
         required = {"DEFENDER", "DEFENDER.ICON", "FINDER.DATA"}
-        if floppy:
+        if boot_floppy:
+            shutil.copyfile(template, disk)
+            if disk.stat().st_size != 64 + 800 * 1024:
+                raise SystemExit("Expected an 800K 2MG boot template")
+            required = {"PRODOS", "GS.OS", "START.GS.OS", "DEFENDER.SYS16"}
+        elif data_floppy:
             run("CREATEVOLUME", name, "800KB")
             run("CREATEFOLDER", volume + "/Icons")
         else:
@@ -85,33 +92,43 @@ def build(cadius, template, output):
             run("REPLACEFILE", volume + "/System", start)
             required.add("SETSTART.DATA")
 
-        app = stage / "DEFENDER#B3DB03"
-        shutil.copyfile("DEFENDER", app)
+        app = stage / ("DEFENDER.SYS16#B3DB03" if boot_floppy else "DEFENDER#B3DB03")
+        shutil.copyfile("obj/def800" if boot_floppy else "DEFENDER", app)
         run("ADDFILE", volume, app)
-        icon = stage / "Defender.Icon#CA0000"
-        icon.write_bytes(finder_icon())
-        run("ADDFILE", volume + "/Icons", icon)
-        layout = stage / "Finder.Data"
-        layout.write_bytes(finder_layout(floppy))
-        # Keep the Finder window layout hidden on both disks.
-        (stage / "_FileInformation.txt").write_text(
-            "Finder.Data=Type(C9),AuxType(0000),VersionCreate(00),MinVersion(00),Access(E7)\n")
-        run("ADDFILE" if floppy else "REPLACEFILE", volume, layout)
-        if floppy and disk.stat().st_size != 800 * 1024:
+        if not boot_floppy:
+            icon = stage / "Defender.Icon#CA0000"
+            icon.write_bytes(finder_icon())
+            run("ADDFILE", volume + "/Icons", icon)
+            layout = stage / "Finder.Data"
+            layout.write_bytes(finder_layout(data_floppy))
+            (stage / "_FileInformation.txt").write_text(
+                "Finder.Data=Type(C9),AuxType(0000),VersionCreate(00),MinVersion(00),Access(E7)\n")
+            run("ADDFILE" if data_floppy else "REPLACEFILE", volume, layout)
+        if data_floppy and disk.stat().st_size != 800 * 1024:
             raise SystemExit("Expected an 800K ProDOS floppy")
         files = {line.split()[0].upper() for line in run("CATALOG").splitlines() if line.strip()}
         if "DEFENDER.HI" in files:
             raise SystemExit("Unexpected saved scores on " + volume)
         if not required <= files:
             raise SystemExit("Incomplete Defender disk")
+        if boot_floppy:
+            # A leftover startup file could take precedence over DEFENDER.SYS16.
+            if "START" in files or {f for f in files if f.endswith(".SYS16")} != {"DEFENDER.SYS16"}:
+                raise SystemExit("Unexpected startup application on " + volume)
+            run("EXTRACTFILE", volume + "/DEFENDER.SYS16", stage / "check")
+            if (stage / "check" / app.name).read_bytes() != app.read_bytes():
+                raise SystemExit("Boot floppy failed the sparse file check")
         disk.replace(output)
     print(f"{output} ({volume}) built with no saved scores")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--boot-floppy", action="store_true", help="Use the 800K GS/OS template.")
     parser.add_argument("cadius")
     parser.add_argument("template", nargs="?", help="GS/OS template. Omit for an 800K floppy.")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    build(args.cadius, args.template, args.output)
+    if args.boot_floppy and not args.template:
+        parser.error("--boot-floppy requires a template")
+    build(args.cadius, args.template, args.output, args.boot_floppy)

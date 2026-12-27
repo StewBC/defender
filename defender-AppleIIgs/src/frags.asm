@@ -307,5 +307,6 @@ fxScanline              lsr     a                                              ;
                         lda     fxRows-$340,x                                  ; Subtract the table bias as part of the address
                         rts
 
+fxTables                entry                                                  ; Startup address for the boot floppy
                         copy    src/sprites/fragdata.asm                       ; Poses, masks and work lists made by mkfx.py
                         END
