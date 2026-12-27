@@ -1,0 +1,26 @@
+# Only the public build, game sources and converters belong in the checkout.
+*
+!/.gitignore
+!/README.md
+!/Makefile
+!/CMakeLists.txt
+
+!/src/
+!/src/game/
+!/src/platform/
+!/src/raster/
+!/src/mac68k/
+!/src/mac68k/fused/
+!/src/**/*.c
+!/src/**/*.h
+!/src/mac68k/defender.r
+
+!/tools/
+!/tools/art.py
+!/tools/sounds.py
+!/tools/sprites.py
+!/tools/terrain.c
+!/tools/terrain.py
+
+# Finder can create AppleDouble sidecars with the same extensions as source files.
+._*
