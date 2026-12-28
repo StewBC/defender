@@ -370,7 +370,8 @@ NSPoint objPos[] =
 		{
 			if(!(frameCounter % 2))
 			{
-				if(DB_PLAYER == [aSprite isA] || DB_MUTANT == [aSprite isA] || DB_POD == [aSprite isA])
+				if(DB_PLAYER == [aSprite isA] || DB_MUTANT == [aSprite isA] ||
+				   DB_BAITER == [aSprite isA] || DB_POD == [aSprite isA])
 				{
 					if(++aSprite.animFrame >= aSprite.currAnim.numFrames)
 						aSprite.animFrame = 0;

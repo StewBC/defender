@@ -64,7 +64,7 @@ static const struct {
 } chart[CHART_COUNT]={
     {MAP_LANDER, 165,294,21,24,1,"LANDER","150"},
     {MAP_MUTANT, 330,294,21,24,MUTANT_FRAMES,"MUTANT","150"},
-    {MAP_BAITER, 505,294,33,12,1,"BAITER","200"},
+    {MAP_BAITER, 505,294,33,12,BAITER_FRAMES,"BAITER","200"},
     {MAP_BOMBER, 170,182,21,21,4,"BOMBER","250"},
     {MAP_POD,    334,182,21,21,POD_FRAMES,"POD","1000"},
     {MAP_SWARMER,505,182,15,12,1,"SWARMER","150"}
@@ -81,7 +81,7 @@ void demo_init(const WaveImages *images,id bomber45)
     int i,k;
     art[0][0]=images->lander[0];
     for (i=0;i<MUTANT_FRAMES;i++) art[1][i]=images->mutant[i];
-    art[2][0]=images->baiter[0];
+    for (i=0;i<BAITER_FRAMES;i++) art[2][i]=images->baiter[i];
     for (i=0;i<BOMBER_SHADES;i++) art[3][i]=images->bomber[0].image[i];
     art[3][3]=bomber45;
     for (i=0;i<POD_FRAMES;i++) art[4][i]=images->pod[i];

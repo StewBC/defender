@@ -71,7 +71,7 @@ static void animate(Game *g, DemoSprite *actor)
     int id = actor->id;
     if (!(g->frame % 2)) {
         int step = 0;
-        if (id == DB_PLAYER || id == DB_MUTANT || id == DB_POD) step = 1;
+        if (id == DB_PLAYER || id == DB_MUTANT || id == DB_BAITER || id == DB_POD) step = 1;
         if (id == DB_BOMBER) step = 4;
         actor->frame = (actor->frame + step) % sprite_count(id);
     }
