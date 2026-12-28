@@ -14,6 +14,7 @@ I wrote this homage to Williams' 1980 arcade game *Defender* for OS X in Novembe
 | [NeXTSTEP 3.3](defender-NeXT/) | A four-shade grayscale port for the Motorola 68k NeXTstation | See the [NeXT readme](defender-NeXT/README.md) for controls and the [build guide](defender-NeXT/docs/compiling.md) for the developer tools and Previous emulator. |
 | [Apple IIgs](defender-AppleIIgs/) | A native 65816 assembly port with 16-colour Super Hi-Res graphics and Ensoniq sound | See the [IIgs readme](defender-AppleIIgs/README.md) for [controls](defender-AppleIIgs/README.md#controls) and [instructions for building a bootable GS/OS disk](defender-AppleIIgs/README.md#build-from-source-on-macos). |
 | [Acorn Archimedes](defender-Archie/) | A native RISC OS port with 256-colour Mode 13 graphics and four-channel THSound audio | See the [Archimedes readme](defender-Archie/README.md) for controls, build instructions and installation from an 800K ADFS floppy, Arculator HostFS or a native RISC OS ZIP. |
+| [Commodore Amiga](defender-Amiga/) | A native 68000 assembly port for the 1 MiB Amiga 500 with 16-colour OCS graphics and four-channel Paula sound | See the [Amiga readme](defender-Amiga/README.md) for [controls](defender-Amiga/README.md#controls), building the bootable 880 KiB floppy, Workbench installation and THEA1200 setup. |
 
 On modern macOS, allow the built `defender.app` in **System Settings → Privacy & Security → Input Monitoring** so the keyboard works.
 
