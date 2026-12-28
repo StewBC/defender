@@ -2,7 +2,7 @@
 
 I wrote this homage to Williams' 1980 arcade game *Defender* for OS X in November 2014. Eugene Jarvis was about to receive the IGDA Lifetime Achievement Award, and I wanted to try my hand at one of his games. I could barely get to the third wave on the original, never mind stay alive long enough to study the AI.  But, I made this game anyway.
 
-[Download the latest release](https://github.com/StewBC/defender/releases/latest) for macOS, NeXTSTEP 3.3, Apple IIgs and Acorn Archimedes. The release notes list the controls for each version.
+[Download the latest releases](https://github.com/StewBC/defender/releases/latest). The release notes list the controls for each version.
 
 ## Versions
 
