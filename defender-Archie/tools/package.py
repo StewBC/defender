@@ -90,5 +90,6 @@ with zipfile.ZipFile(out/"Defender-HostFS.zip", "w", zipfile.ZIP_DEFLATED) as ho
         info.compress_type = zipfile.ZIP_DEFLATED
         native.writestr(info, data)
         disc_files.append((leaf, load, cs & 0xffffffff, data))
-(out / "Defender.adf").write_bytes(floppy(disc_files))
-print(f"Wrote {len(files)} files to {app}, both ZIP archives and Defender.adf")
+image = out / "Defender-Archie.adf"
+image.write_bytes(floppy(disc_files))
+print(f"Wrote {len(files)} files to {app}, both ZIP archives and {image.name}")

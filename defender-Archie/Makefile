@@ -26,7 +26,7 @@ build/game/%.o: src/game/%.c
 clean:
 	rm -rf build/game build/arm build/assets
 	rm -f build/sprites.inc build/art build/sound build/test-*
-	rm -f build/release/Defender-HostFS.zip build/release/Defender-RISCOS.zip build/release/Defender.adf
+	rm -f build/release/Defender-HostFS.zip build/release/Defender-RISCOS.zip build/release/Defender-Archie.adf
 
 build/art: FORCE
 	$(PYTHON) tools/art.py "$(COCOA)" $@

@@ -2,7 +2,7 @@
 
 I wrote this homage to Williams' 1980 arcade game *Defender* for OS X in November 2014. Eugene Jarvis was about to receive the IGDA Lifetime Achievement Award, and I wanted to try my hand at one of his games. I could barely get to the third wave on the original, never mind stay alive long enough to study the AI.  But, I made this game anyway.
 
-[Download the latest release](https://github.com/StewBC/defender/releases/latest) for macOS, NeXTSTEP 3.3 and Apple IIgs. The release notes list the controls for each version.
+[Download the latest release](https://github.com/StewBC/defender/releases/latest) for macOS, NeXTSTEP 3.3, Apple IIgs and Acorn Archimedes. The release notes list the controls for each version.
 
 ## Versions
 
@@ -13,6 +13,7 @@ I wrote this homage to Williams' 1980 arcade game *Defender* for OS X in Novembe
 | [Classic Macintosh](defender-Mac68K/) | A native 68K port for System 7 with 256-colour graphics and Sound Manager audio | See the [Mac 68K readme](defender-Mac68K/README.md) for building, transferring and playing the game. |
 | [NeXTSTEP 3.3](defender-NeXT/) | A four-shade grayscale port for the Motorola 68k NeXTstation | See the [NeXT readme](defender-NeXT/README.md) for controls and the [build guide](defender-NeXT/docs/compiling.md) for the developer tools and Previous emulator. |
 | [Apple IIgs](defender-AppleIIgs/) | A native 65816 assembly port with 16-colour Super Hi-Res graphics and Ensoniq sound | See the [IIgs readme](defender-AppleIIgs/README.md) for [controls](defender-AppleIIgs/README.md#controls) and [instructions for building a bootable GS/OS disk](defender-AppleIIgs/README.md#build-from-source-on-macos). |
+| [Acorn Archimedes](defender-Archie/) | A native RISC OS port with 256-colour Mode 13 graphics and four-channel THSound audio | See the [Archimedes readme](defender-Archie/README.md) for controls, build instructions and installation from an 800K ADFS floppy, Arculator HostFS or a native RISC OS ZIP. |
 
 On modern macOS, allow the built `defender.app` in **System Settings → Privacy & Security → Input Monitoring** so the keyboard works.
 

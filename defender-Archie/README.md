@@ -6,7 +6,7 @@ Tested in Arculator 2.2 with an A3020, ARM250, no FPA, RISC OS 3.11, multisync m
 
 ## Install and play
 
-- **800K ADFS floppy** — Write `Defender.adf` to a 3½-inch double-density floppy or mount a copy in Arculator's drive 0. Open the disc in the Filer and double-click `!Defender`. Everything runs from the floppy, including sound. Leave the disc in the drive and enable writes to save scores and controls.
+- **800K ADFS floppy** — Write `Defender-Archie.adf` to a 3½-inch double-density floppy or mount a copy in Arculator's drive 0. Open the disc in the Filer and double-click `!Defender`. Everything runs from the floppy, including sound. Leave the disc in the drive and enable writes to save scores and controls.
 - **Arculator HostFS** — Unpack `Defender-HostFS.zip` on the host and copy the entire `!Defender` directory to a writable HostFS directory. Keep the comma suffixes such as `!Run,feb` and `!RunImage,ff8`. HostFS uses these to set RISC OS file types.
 - **Native RISC OS** — Transfer `Defender-RISCOS.zip` intact. Extract it with a ZIP tool that preserves Acorn file types. Check that `!Run` is an Obey file, `!RunImage` is Absolute, `!Sprites` is Sprite and `THSound` is Module. If they appear as Data files, extract again with Acorn metadata enabled.
 
@@ -49,5 +49,5 @@ make package PYTHON=python3
 The default Python is `/usr/bin/python3`. The generators read the four PNG sheets, property lists and recorded effects in `../defender-OSX/defender`. Override the input directory with `COCOA=/path/to/defender`. This build uses the local C sources and [bundled THSound distribution](third_party/THSound/README.md).
 
 - `make` builds the ARM image, ELF, map, art and sound in `build/arm/`.
-- `make package` also writes `!Defender/`, both ZIPs and `Defender.adf` to `build/release/`. The ZIPs and floppy contain only the 13 distribution files. Building the floppy needs no extra tools.
+- `make package` also writes `!Defender/`, both ZIPs and `Defender-Archie.adf` to `build/release/`. The ZIPs and floppy contain only the 13 distribution files. Building the floppy needs no extra tools.
 - `make clean` removes intermediate outputs, the two ZIPs and the release floppy image. It leaves the unpacked application and its saves intact.
