@@ -1,0 +1,15 @@
+#ifndef DEFENDER_PREFS_H
+#define DEFENDER_PREFS_H
+#include "platform/input.h"
+#include "platform/graphics.h"
+
+enum { PREF_ACTIONS = 10, PREF_SLOTS = 2, PREF_LABEL = 25 };
+enum { PREF_RESET = PREF_ACTIONS };
+typedef struct {
+    bool active, selected, reset, clear;
+    int row, slot, repeat, counter, font;
+    char labels[PREF_ACTIONS][PREF_SLOTS][PREF_LABEL];
+} Prefs;
+
+void prefs_tick(Prefs *p, Input input, DrawList *draw);
+#endif

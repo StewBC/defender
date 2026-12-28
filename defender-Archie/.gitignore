@@ -1,0 +1,5 @@
+/build/
+/assets/
+/tests/
+/docs/
+__pycache__/
