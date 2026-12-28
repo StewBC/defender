@@ -1,21 +1,47 @@
 # Defender
 
-I wrote this homage to Williams' 1980 arcade game *Defender* for OS X in November 2014. Eugene Jarvis was about to receive the IGDA Lifetime Achievement Award, and I wanted to try my hand at one of his games. I could barely get to the third wave on the original, never mind stay alive long enough to study the AI.  But, I made this game anyway.
+I wrote this homage to Williams' 1980 arcade game *Defender* for OS X (now macOS) in November 2014. Eugene Jarvis was about to receive the IGDA Lifetime Achievement Award, and I wanted to try my hand at one of his games. I could barely get to the third wave on the original, never mind stay alive long enough to study the AI. But I made this game anyway.
 
-[Download the latest releases](https://github.com/StewBC/defender/releases/latest). The release notes list the controls for each version.
+[Download the latest release](https://github.com/StewBC/defender/releases/latest) for all seven platforms. In 1.0.1, I fixed the Baiter animation so the saucer spins during its fly-in and on the points chart.
 
 ## Versions
 
-| Platform | Project | Getting started |
+| Platform | Project and documentation | Downloads in 1.0.1 |
 | --- | --- | --- |
-| [OS X and macOS](defender-OSX/) | The original Cocoa game, written in Objective-C | Open [defender.xcodeproj](defender-OSX/defender.xcodeproj/) in Xcode. See the [original readme](defender-OSX/Readme.txt) for controls and technical notes. |
-| [C99 and SDL3](defender-C-SDL3/) | A playable port of the Cocoa game with a portable C99 game core | See the [SDL3 readme](defender-C-SDL3/README.md) for build instructions and controls. |
-| [Classic Macintosh](defender-Mac68K/) | A native 68K port for System 7 with 256-colour graphics and Sound Manager audio | See the [Mac 68K readme](defender-Mac68K/README.md) for building, transferring and playing the game. |
-| [NeXTSTEP 3.3](defender-NeXT/) | A four-shade grayscale port for the Motorola 68k NeXTstation | See the [NeXT readme](defender-NeXT/README.md) for controls and the [build guide](defender-NeXT/docs/compiling.md) for the developer tools and Previous emulator. |
-| [Apple IIgs](defender-AppleIIgs/) | A native 65816 assembly port with 16-colour Super Hi-Res graphics and Ensoniq sound | See the [IIgs readme](defender-AppleIIgs/README.md) for [controls](defender-AppleIIgs/README.md#controls) and [instructions for building a bootable GS/OS disk](defender-AppleIIgs/README.md#build-from-source-on-macos). |
-| [Acorn Archimedes](defender-Archie/) | A native RISC OS port with 256-colour Mode 13 graphics and four-channel THSound audio | See the [Archimedes readme](defender-Archie/README.md) for controls, build instructions and installation from an 800K ADFS floppy, Arculator HostFS or a native RISC OS ZIP. |
-| [Commodore Amiga](defender-Amiga/) | A native 68000 assembly port for the 1 MiB Amiga 500 with 16-colour OCS graphics and four-channel Paula sound | See the [Amiga readme](defender-Amiga/README.md) for [controls](defender-Amiga/README.md#controls), building the bootable 880 KiB floppy, Workbench installation and THEA1200 setup. |
+| [macOS (Cocoa)](defender-OSX/) | The original Objective-C game. [Xcode project](defender-OSX/defender.xcodeproj/) · [Original readme](defender-OSX/Readme.txt) | `defender-1.0.1.dmg` for Intel and Apple Silicon Macs. |
+| [C99 and SDL3](defender-C-SDL3/) | A portable C version with keyboard and gamepad support. [Build and play](defender-C-SDL3/README.md) | `Defender-SDL3-1.0.1.dmg` for Intel and Apple Silicon Macs. Includes SDL3. |
+| [Classic Macintosh](defender-Mac68K/) | System 7 on a 68040 with a built-in FPU and a 256-colour display. [Installation and controls](defender-Mac68K/README.md) | Mount `Defender.dsk` or decode `Defender.bin` with a MacBinary utility. |
+| [NeXTSTEP 3.3](defender-NeXT/) | Four shades of grey on a Motorola 68k NeXTstation. [Play](defender-NeXT/README.md) · [Build guide](defender-NeXT/docs/compiling.md) | `defplay.tgz` contains the compiled game. `defender.tgz` contains the source for building on the NeXT. |
+| [Apple IIgs](defender-AppleIIgs/) | 65816 assembly with 16-colour Super Hi-Res graphics and Ensoniq sound. [Play](defender-AppleIIgs/README.md#play-the-game) · [Build](defender-AppleIIgs/README.md#build-from-source-on-macos) | Boot the 10 MB hard disk `defender.2mg` or the 800K floppy `defender800.2mg`. Use `defender.po` with your own GS/OS startup disk. |
+| [Acorn Archimedes](defender-Archie/) | RISC OS with 256-colour Mode 13 graphics and four-channel THSound audio. [Installation and controls](defender-Archie/README.md) | Choose `Defender-Archie.adf` for an 800K ADFS floppy, `Defender-HostFS.zip` for Arculator HostFS or `Defender-RISCOS.zip` for extraction under RISC OS. |
+| [Commodore Amiga](defender-Amiga/) | 68000 assembly for the 1 MiB Amiga 500 with 16-colour OCS graphics and four-channel Paula sound. [Installation and controls](defender-Amiga/README.md) | Boot the 880K floppy `Defender-Amiga.adf` or extract `Defender-Amiga.lha` into its own Workbench drawer and double-click the ship icon. |
 
-On modern macOS, allow the built `defender.app` in **System Settings → Privacy & Security → Input Monitoring** so the keyboard works.
+Both macOS downloads are signed and notarized. For keyboard input in the original Cocoa game, enable `defender.app` in **System Settings → Privacy & Security → Input Monitoring**.
+
+## Default controls
+
+Press **1** or **2** during the introduction. In a two-player game, players take turns.
+
+| Action | macOS (Cocoa) | Other versions (keyboard) | [SDL3 gamepad](defender-C-SDL3/README.md#default-controls) | [Amiga CD32 pad](defender-Amiga/README.md#controls) |
+| --- | --- | --- | --- | --- |
+| One player | 1 | 1 | Start | Red |
+| Two players | 2 | 2 | Back | Blue |
+| Climb | ↑ | A | Left stick or D-pad up | Up |
+| Dive | ↓ | Z | Left stick or D-pad down | Down |
+| Thrust | Left Command | O | R2 (RT) | Yellow or Forward shoulder |
+| Reverse | Left Control | I | B | Blue |
+| Fire | Left Shift | Space | A | Red |
+| Smart bomb | Left Option | P | X | Green |
+| Hyperspace | Z | Q | L2 (LT) | Reverse shoulder |
+
+For high scores, use **Climb** and **Dive** to choose a letter and **Fire** to confirm it.
+
+On the Amiga, **↑** and **↓** also work for climb and dive. Connect a joystick or CD32 pad to port 2. Push left or right to turn and thrust in that direction. On a one-button joystick, press the button to start a one-player game or fire during play.
+
+- **Settings** — Use Preferences in the Cocoa game. Press **F1** on SDL3, classic Mac, Archimedes or Amiga to remap the keyboard. Press **LB** to configure an SDL3 gamepad.
+- **Pause** — Press **Esc** to pause or resume on SDL3, classic Mac, Archimedes or Amiga. You can also use **Y** on an SDL3 gamepad or **Play** on a CD32 pad. On the Apple IIgs, press **Esc** to pause and any other key to resume.
+- **Quit** — Use **⌘Q** in the Cocoa and classic Mac versions. Close the window in SDL3 or NeXTSTEP. Press **F12** on the Archimedes or **F10** to quit and save on the Amiga. On the Apple IIgs, press **Esc** twice to return to the Finder or restart the game on the self-booting floppy.
+
+## Credits
 
 The original arcade game was created by Eugene Jarvis, Larry DeMar, Sam Dicker and the team at Williams Electronics.
