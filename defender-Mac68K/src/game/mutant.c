@@ -1,5 +1,5 @@
 #include "actors.h"
-#include <math.h>
+#include <stdlib.h>
 
 void mutant_run(Game *g, Actor *a)
 {
@@ -10,15 +10,17 @@ void mutant_run(Game *g, Actor *a)
     }
     Point pos = a->world;
     Point player = g->player.world;
-    double dx = remainder(player.x - pos.x, WORLD_W);
-    if (fabs(dx) <= 30) {
-        pos.y += fmax(-5, fmin(5, player.y - pos.y));
+    /* The mutant keeps the original sign at either half-world tie. */
+    Coord dx = player.x - pos.x;
+    if (dx > Q(WORLD_W/2)) dx -= Q(WORLD_W);
+    else if (dx < -Q(WORLD_W/2)) dx += Q(WORLD_W);
+    if (abs(dx) <= Q(30)) {
+        pos.y += imax(-Q(5), imin(Q(5), player.y - pos.y));
     } else {
-        pos.y += pos.y < player.y ? 1 : -1;
-        pos.y += (uniform(&g->rng, 3) - 1.0) * 5;
+        pos.y += pos.y < player.y ? ONE : -ONE;
+        pos.y += (Q(uniform(&g->rng, 3)) - ONE) * 5;
         pos.y = actor_wrap_y(a, pos.y);
     }
-    pos.x += fmax(-5, fmin(5, dx));
+    pos.x += imax(-Q(5), imin(Q(5), dx));
     actor_move(a, pos);
-    if (in_view(a->world, g->camera)) actor_shoot(g, a, a->world, SND_MUTANTSHOOT);
 }

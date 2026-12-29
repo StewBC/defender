@@ -10,75 +10,50 @@
 static Game game;
 static Controls controls;
 static GameClock timer;
-
-/* The simulation always uses the same clock. Only the number of ticks
-   between presentations changes. Start with one picture every two ticks. */
-typedef struct {
-    bool full, skip;
-    unsigned samples, late, retry;
-    uint32_t work;
-} Pacing;
-static Pacing pace;
-static int present;
-
-void session_reset_pacing(void)
-{
-    pace = (Pacing){0};
-}
-
-int session_present(void) { return present; }
-
-void session_presented(int steps, uint32_t work_us)
-{
-    /* Include lateness at the start of the tick. The game clock stores
-       fractions of a tick as nanoseconds multiplied by GAME_FPS. */
-    bool late = steps > 1 || timer.remainder + (uint64_t)work_us*1000*GAME_FPS >= 1000000000;
-    if (pace.full) {
-        /* A single long frame can run into the next few deadlines. Allow
-           time to catch up before falling back to every other tick. */
-        if (pace.samples < GAME_FPS) ++pace.samples;
-        if (!late) pace.late = 0;
-        else if (++pace.late >= 6) {
-            /* A short-lived promotion means this display needs more
-               headroom. Delay another attempt to avoid oscillation. */
-            unsigned retry = pace.samples < GAME_FPS ? 3*GAME_FPS/2 : 0;
-            pace = (Pacing){.skip=true, .retry=retry};
-        }
-        return;
-    }
-
-    /* At half rate the intervening tick does no drawing. A single-tick
-       frame measures the cost we would pay at full rate. Require a full
-       second with headroom and few overruns before stepping up. */
-    if (pace.retry) {
-        --pace.retry;
-        return;
-    }
-    if (steps > 1 || work_us > 2000000/GAME_FPS) {
-        pace.samples = pace.late = pace.work = 0;
-        return;
-    }
-    pace.work += work_us;
-    pace.late += late;
-    if (++pace.samples == GAME_FPS/2) {
-        if (pace.work <= pace.samples*31000 && pace.late <= 3)
-            pace = (Pacing){.full=true};
-        else
-            pace.samples = pace.late = pace.work = 0;
-    }
-}
+static AudioOutput device;
 
 void session_open(uint64_t now, AudioOutput audio)
 {
     uint8_t scores[SCORE_BYTES], keys[MAP_BYTES];
     game_init(&game,(uint32_t)now);
-    game.sound.output = audio;
+    device = game.sound.output = audio;
     game.defer_background = true;
-    session_reset_pacing();
-    present = 0;
     if (storage_read(FILE_SCORE,scores,sizeof scores)) scores_decode(game.best,scores);
     controls_open(&controls,&game.prefs,storage_read(FILE_KEYS,keys,sizeof keys) ? keys : NULL);
     clock_reset(&timer,now*1000);
+}
+
+/* Only the playable Mac application calls this, before the first tick.
+   Use the normal game font, palette and display without advancing the intro. */
+int session_sound_tip(void)
+{
+    if (!device.send) return 0;
+    DrawList *list = &game.draw;
+    draw_reset(list);
+    draw_frame(list, LAYER_TEXT, DB_LOGO_PNG, 5, Q(VIEW_W/2), Q(392), Q(2));
+    draw_centered_text(list, Q(290), "SOUND ON THE 68030", Q(3), WCCOLOR_CYAN);
+    draw_centered_text(list, Q(232), "SOUND CAN SLOW DOWN PLAY.", Q(5)/2, WCCOLOR_WHITE);
+    draw_centered_text(list, Q(194), "PRESS COMMAND S TO START MUTED.", Q(5)/2, WCCOLOR_YELLOW);
+    draw_centered_text(list, Q(156), "COMMAND S TOGGLES SOUND DURING PLAY.", Q(5)/2, WCCOLOR_WHITE);
+    draw_centered_text(list, Q(64), "PRESS ANY OTHER KEY TO START", Q(5)/2, WCCOLOR_CYAN);
+    return 1;
+}
+
+/* Muting is a session preference. Keep the game's sound state advancing,
+   so unmuting restores only the current thrust loop, never past shots. */
+void session_toggle_sound(void)
+{
+    Sound *s = &game.sound;
+    if (!device.send) return;
+    if (s->output.send) {
+        device.send(device.context, (AudioCommand){.action=AUDIO_STOP_ALL});
+        s->output = (AudioOutput){0};
+    } else {
+        s->output = device;
+        if (s->running)
+            device.send(device.context, (AudioCommand){AUDIO_LOOP, SND_THRUST, 50,
+                                                       s->thrusting ? 90 : 9});
+    }
 }
 
 void session_save(void)
@@ -99,7 +74,6 @@ void session_focus(uint64_t now, const uint8_t keys[16])
 {
     clock_reset(&timer,now*1000);
     controls_clear(&controls,keys);
-    session_reset_pacing();
 }
 
 void session_key(int code, int down)
@@ -110,15 +84,10 @@ void session_key(int code, int down)
 int session_advance(uint64_t now, const uint8_t keys[16])
 {
     unsigned due = clock_advance(&timer,now*1000);
-    present = 0;
     if (!due) return 0;
-    /* Draw only the newest state when several ticks are due together. */
-    present = due > pace.skip;
-    if (!pace.full && (due & 1)) pace.skip = !pace.skip;
-    /* The asynchronous key map may lead the Command-Q keyDown event. */
-    bool command = (keys[55/8] & (1<<(55%8))) != 0;
-    for (int k=0;k<128;++k)
-        session_key(k,!command && (keys[k/8] & (1<<(k%8))));
+    /* Run every due tick. The caller presents only the latest state,
+       so a late frame never forces a longer half-rate interval. */
+    controls_sample(&controls,&game.prefs,keys);
     for (unsigned i=0;i<due;++i) {
         bool menu = game.prefs.active, dirty = game.dirty;
         game_tick(&game,input_sample(&controls.input));

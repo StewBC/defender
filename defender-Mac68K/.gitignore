@@ -14,9 +14,11 @@
 !/src/**/*.c
 !/src/**/*.h
 !/src/mac68k/defender.r
+!/src/mac68k/version.r
 
 !/tools/
 !/tools/art.py
+!/tools/distribute.py
 !/tools/sounds.py
 !/tools/sprites.py
 !/tools/terrain.c

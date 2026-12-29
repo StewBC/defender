@@ -1,5 +1,5 @@
 #include "actors.h"
-#include <math.h>
+#include <stdlib.h>
 
 void human_release(Game *g, Actor *human)
 {
@@ -42,7 +42,7 @@ void ais_cargo(Game *g)
     Point pos = first->world;
     bool deliver = ground_height(&g->bg, pos.x) > pos.y;
     Point below = g->player.world;
-    below.y -= 1.5 * player_rect(&g->player).h;
+    below.y -= 3 * player_rect(&g->player).h / 2;
     for (int i = 0; i < ais->carried; ++i) {
         Actor *a = actor_find(ais, ais->cargo[i]);
         if (!a) continue;
@@ -55,7 +55,7 @@ void ais_cargo(Game *g)
     }
     if (deliver) {
         ais->carried = 0;
-        pos.x -= 48 + g->camera;
+        pos.x -= Q(48) + g->camera;
         sound_play(&g->sound, SND_WESSELS);
         fx_score(g, pos, 500);
     }
@@ -76,37 +76,37 @@ void human_run(Game *g, Actor *a)
     Point pos = a->world;
     switch (a->state) {
     case HUMAN_INIT: {
-        double h = a->sprite.src.h;
-        a->target.x = pos.x + (a->sprite.sx < 0 ? -STRIP_WIDTH : STRIP_WIDTH);
-        if (a->target.x > WORLD_W) a->target.x -= WORLD_W;
-        if (a->target.x < 0) a->target.x += WORLD_W;
-        double y = ground_height(&g->bg, a->target.x);
-        a->target.y = y - (uniform(&g->rng, y - 2 * h) + h);
+        Coord h = a->sprite.src.h;
+        a->target.x = pos.x + (a->sprite.sx < 0 ? -Q(STRIP_WIDTH) : Q(STRIP_WIDTH));
+        if (a->target.x > Q(WORLD_W)) a->target.x -= Q(WORLD_W);
+        if (a->target.x < 0) a->target.x += Q(WORLD_W);
+        Coord y = ground_height(&g->bg, a->target.x);
+        a->target.y = y - (Q(uniform(&g->rng, whole(y - 2 * h))) + h);
         a->state = HUMAN_WALKING;
         break;
     }
     case HUMAN_WALKING:
         if (!(g->frame % 10)) {
-            if (pos.y > a->target.y) --pos.y;
-            else if (pos.y < a->target.y) ++pos.y;
+            if (pos.y > a->target.y) pos.y -= ONE;
+            else if (pos.y < a->target.y) pos.y += ONE;
             if (pos.x != a->target.x) pos.x += a->sprite.sx;
-            if (fabs(pos.x - a->target.x) < 1) {
+            if (abs(pos.x - a->target.x) < ONE) {
                 pos.x += a->sprite.sx;
                 a->state = HUMAN_INIT;
             }
-            pos.y = fmin(pos.y, ground_height(&g->bg, pos.x));
+            pos.y = imin(pos.y, ground_height(&g->bg, pos.x));
             a->frame ^= 1;
             sprite_frame(&a->sprite, a->frame);
         }
         break;
     case HUMAN_FALLING:
         if (pos.y > ground_height(&g->bg, pos.x)) {
-            pos.y -= 2;
+            pos.y -= Q(2);
             ++a->height;
         } else {
             if (a->height < 50) {
                 sound_play(&g->sound, SND_WESSELS);
-                fx_score(g, (Point){a->sprite.x - 48, a->sprite.y}, 250);
+                fx_score(g, (Point){a->sprite.x - Q(48), a->sprite.y}, 250);
                 game_score(g, 250);
             } else {
                 ai_explode(g, a);

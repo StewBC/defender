@@ -26,35 +26,37 @@ void wessels_run(Game *g)
         sig->frame ^= 1;
         sig->change = sig->frame ? 6 : 3;
     }
-    Sprite s = sprite_make(DB_WESSELS, sig->frame, 0, 0, 1);
+    Sprite s = sprite_make(DB_WESSELS, sig->frame, Q(VIEW_W/2), Q(VIEW_H)*29/34, Q(12)/5);
     /* A single grid for the pen and the finished signature. Shrinking
        the 154 x 32 crop independently drops hairlines and the ME border. */
-    SpriteGroup group = {VIEW_W/2, VIEW_H * (14.5f/17), VIEW_W / 320.f, 0};
+    const Coord cx = s.x, cy = s.y;
     const Rect frame = s.src;
     if (sig->next > length) {
         sig->hold = true;
-        draw_sprite(&g->draw, LAYER_TEXT, sprite_transform(s, group));
+        draw_sprite(&g->draw, LAYER_TEXT, s);
         return;
     }
     /* There is one last complete strip render before the full sprite. */
     ++sig->next;
     for (int i = 0; i < sig->next && i < length; i++) {
-        s.x = path[i][0];
-        s.y = path[i][1];
+        int x = path[i][0];
+        int y = path[i][1];
         /* The IIgs samples Cocoa's 8 x 4.5 pen as 8 x 5 on this grid.
            Keep both origins together. Only adjust individual strokes
            where a tip breaks off or a corner catches unrelated ink. */
         int w = 8, h = 5;
         switch (i) {
         case 12: case 14: ++w; break; /* W, right edge of the downstroke */
-        case 39: s.x += 2; w = 6; break; /* e, avoid the far side of the loop */
-        case 57: --s.y; break;        /* s, join the lead-in */
-        case 74: case 75: case 77: ++s.x; h = 4; break; /* l, rising stroke */
+        case 39: x += 2; w = 6; break; /* e, avoid the far side of the loop */
+        case 57: --y; break;        /* s, join the lead-in */
+        case 74: case 75: case 77: ++x; h = 4; break; /* l, rising stroke */
         case 104: case 105: h = 4; break; /* finish the box before ME */
-        case 107: --s.y; break;       /* finish the M with its right leg */
+        case 107: --y; break;       /* finish the M with its right leg */
         }
-        if (s.x + w > frame.w) w = frame.w - s.x;
-        s.src = (Rect){frame.x + s.x, frame.y + s.y, w, h};
-        draw_sprite(&g->draw, LAYER_TEXT, sprite_transform(s, group));
+        if (x + w > whole(frame.w)) w = whole(frame.w) - x;
+        s.src = (Rect){frame.x + Q(x), frame.y + Q(y), Q(w), Q(h)};
+        s.x = cx + Q(x)*12/5;
+        s.y = cy + Q(y)*12/5;
+        draw_sprite(&g->draw, LAYER_TEXT, s);
     }
 }

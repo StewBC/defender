@@ -23,14 +23,17 @@ typedef struct {
     ActorRef link; /* Human and lander point at each other during capture. */
     Point target;
     int wait, height;
-    double distance;
+    int distance, step;
     int color;
     bool sine;
-    double waves, amplitude, offset;
+    int waves, amplitude;
+    Coord offset;
 } Actor;
 
 typedef struct {
     Actor pool[MAX_ACTORS];
+    /* Draw and update order use byte offsets to avoid multiplying by the
+       full Actor size in each pass. Links and fixups still use slots. */
     uint16_t order[MAX_ACTORS], fixups[MAX_ACTORS];
     int count, pending;
     bool overflow;
@@ -41,7 +44,13 @@ typedef struct {
     int next_group, kill_timer, landers_left, mutants_left;
 } Ais;
 
-Actor *ai_at(Ais *ais, int i);
+typedef char ActorPoolFitsOffsets[sizeof(Actor) * MAX_ACTORS <= UINT16_MAX ? 1 : -1];
+
+static inline Actor *ai_at(Ais *ais, int i)
+{
+    return (Actor *)((unsigned char *)&ais->pool + ais->order[i]);
+}
+
 Actor *ai_add(struct Game *g, int id, Point world);
 Rect ai_rect(const Actor *a);
 void ais_setup(PlayerStats *p);
@@ -52,7 +61,7 @@ void ais_scanner(struct Game *g);
 void ais_bomb(struct Game *g);
 void ais_mutate(struct Game *g);
 void ai_explode(struct Game *g, Actor *a);
-void ai_bullet(struct Game *g, Point from, Point target, double velocity);
+void ai_bullet(struct Game *g, Point from, Point target, Coord velocity);
 void ais_catch(struct Game *g, Actor *human);
 void ais_cargo(struct Game *g);
 void ais_lose_cargo(struct Game *g);

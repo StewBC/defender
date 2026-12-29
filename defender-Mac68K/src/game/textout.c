@@ -14,13 +14,19 @@ static int glyph(char c)
     }
 }
 
-void draw_text_attrs(DrawList *list, float x, float y, const char *text, float scale,
+void draw_text_attrs(DrawList *list, Coord x, Coord y, const char *text, Coord scale,
                      int font, const TextAttr *attrs)
 {
     Sprite s = sprite_make(DB_FONT_PNG, 0, x, y, scale);
+    int space = 0;
     for (int i = 0; text[i]; i++) {
         if (text[i] == ' ') {
-            sprite_frame(&s, glyph('0'));
+            if (!space) {
+                sprite_frame(&s, glyph('0'));
+                space = whole(s.src.w) + 1;
+            }
+            s.x += space * scale;
+            continue;
         } else {
             sprite_frame(&s, glyph(text[i]));
             if (attrs) {
@@ -28,20 +34,20 @@ void draw_text_attrs(DrawList *list, float x, float y, const char *text, float s
                 scale = attrs[i].scale;
                 s.alpha = attrs[i].alpha;
             }
-            s.src.y -= 2 * (s.src.h + 1) * font;
+            s.src.y -= 2 * (s.src.h + ONE) * font;
             s.sx = s.sy = scale;
             draw_sprite(list, LAYER_TEXT, s);
         }
-        s.x += (s.src.w + 1) * scale;
+        s.x += (whole(s.src.w) + 1) * scale;
     }
 }
 
-void draw_text(DrawList *list, float x, float y, const char *text, float scale, int font)
+void draw_text(DrawList *list, Coord x, Coord y, const char *text, Coord scale, int font)
 {
     draw_text_attrs(list, x, y, text, scale, font, NULL);
 }
 
-void draw_centered_text(DrawList *list, float y, const char *text, float scale, int font)
+void draw_centered_text(DrawList *list, Coord y, const char *text, Coord scale, int font)
 {
     int first = list->count;
     draw_text(list, 0, y, text, scale, font);
@@ -49,9 +55,9 @@ void draw_centered_text(DrawList *list, float y, const char *text, float scale, 
     /* WCTextout keeps the first glyph's pivot even for wider letters. */
     const Sprite *left = &list->commands[first].data.sprite;
     const Sprite *right = &list->commands[list->count-1].data.sprite;
-    double min_x = left->x - left->px * scale;
-    double max_x = right->x + (right->src.w - right->px) * scale;
-    float offset = (VIEW_W - min_x - max_x) / 2;
+    Coord min_x = left->x - product(left->px, scale);
+    Coord max_x = right->x + product(right->src.w - right->px, scale);
+    Coord offset = (Q(VIEW_W) - min_x - max_x) / 2;
     for (int i = first; i < list->count; ++i)
         list->commands[i].data.sprite.x += offset;
 }

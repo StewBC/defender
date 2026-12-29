@@ -5,7 +5,10 @@ struct Game;
 enum { MAX_LASERS = 10 };
 typedef struct {
     Point pos, world;
-    double thrust, slide;
+    /* The throttle is bounded by the thrust curve, so its accumulator
+       and derivative have eight extra fractional bits. */
+    int32_t throttle, thrust, travel_error;
+    Coord slide;
     int direction, hull, engine, idle_frame, thrust_frame, color;
     bool bomb, hyper, thrusting;
     Laser lasers[MAX_LASERS];

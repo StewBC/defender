@@ -29,6 +29,6 @@ void direct_close(DirectScreen *d);
 /* The window port must be current. Returns pixels written, -1 for a
    QuickDraw copy or -2 if the native colour mapping itself failed. */
 int direct_present(DirectScreen *d, Surface src, PixMapHandle art, CTabHandle table,
-                   long seed, int refresh);
+                   long seed, int refresh, const Damage *damage);
 
 #endif

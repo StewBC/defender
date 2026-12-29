@@ -2,11 +2,11 @@
 #include "sprites.h"
 #include <string.h>
 
-static void centered(DrawList *draw, int x, int y, const char *s, float scale, int color)
+static void centered(DrawList *draw, int x, int y, const char *s, Coord scale, int color)
 {
-    float width = 6 * strlen(s);
-    if (width * scale > 206) scale = 206 / width;
-    draw_text(draw, x - (width - 6) * scale * 0.5f, y, s, scale, color);
+    int width = 6 * strlen(s);
+    if (width * scale > Q(206)) scale = Q(206) / width;
+    draw_text(draw, Q(x) - (width - 6) * scale / 2, Q(y), s, scale, color);
 }
 
 static void prefs_draw(Prefs *p, DrawList *draw)
@@ -19,40 +19,40 @@ static void prefs_draw(Prefs *p, DrawList *draw)
         p->counter = 0;
         p->font = (p->font + 1) % WCCOLOR_NUM_COLORS;
     }
-    draw_rect(draw, LAYER_TEXT, 0, 0, VIEW_W, VIEW_H, 0x000000ff);
-    draw_centered_text(draw, 443, "KEYBOARD CONTROLS", 4, p->font);
-    draw_rect(draw, LAYER_TEXT, 66, 404, 636, 3, 0x00ffffff);
-    draw_text(draw, 66, 380, "ACTION", 2.5f, WCCOLOR_CYAN);
-    centered(draw, 374, 380, "PRIMARY", 2.5f, WCCOLOR_CYAN);
-    centered(draw, 602, 380, "SECONDARY", 2.5f, WCCOLOR_CYAN);
+    draw_rect(draw, LAYER_TEXT, 0, 0, Q(VIEW_W), Q(VIEW_H), 0x000000ff);
+    draw_centered_text(draw, Q(443), "KEYBOARD CONTROLS", Q(4), p->font);
+    draw_rect(draw, LAYER_TEXT, Q(66), Q(404), Q(636), Q(3), 0x00ffffff);
+    draw_text(draw, Q(66), Q(380), "ACTION", Q(5)/2, WCCOLOR_CYAN);
+    centered(draw, 374, 380, "PRIMARY", Q(5)/2, WCCOLOR_CYAN);
+    centered(draw, 602, 380, "SECONDARY", Q(5)/2, WCCOLOR_CYAN);
     for (int i = 0; i < PREF_ACTIONS; ++i) {
         int y = 350 - 25 * i;
-        draw_text(draw, 66, y, items[i], 2.5f, i == p->row ? WCCOLOR_WHITE : WCCOLOR_YELLOW);
+        draw_text(draw, Q(66), Q(y), items[i], Q(5)/2, i == p->row ? WCCOLOR_WHITE : WCCOLOR_YELLOW);
         for (int slot = 0; slot < PREF_SLOTS; ++slot) {
             bool active = i == p->row && slot == p->slot;
             int x = 374 + 228 * slot;
             const char *text = p->labels[i][slot];
             if (active) {
-                draw_rect(draw, LAYER_TEXT, x - 110, y - 11, 220, 22,
+                draw_rect(draw, LAYER_TEXT, Q(x - 110), Q(y - 11), Q(220), Q(22),
                           p->selected ? 0x971f37ff : 0x153e91ff);
                 if (p->selected) text = "PRESS KEY";
             }
             if (*text || active)
-                centered(draw, x, y, *text ? text : "NONE", 2.5f, active ? WCCOLOR_WHITE : WCCOLOR_CYAN);
+                centered(draw, x, y, *text ? text : "NONE", Q(5)/2, active ? WCCOLOR_WHITE : WCCOLOR_CYAN);
             else
-                draw_rect(draw, LAYER_TEXT, x - 9, y - 1, 18, 2.5f, 0x5889aeff);
+                draw_rect(draw, LAYER_TEXT, Q(x - 9), Q(y - 1), Q(18), Q(5)/2, 0x5889aeff);
         }
     }
     bool reset = p->row == PREF_RESET;
-    if (reset) draw_rect(draw, LAYER_TEXT, 222, 79, 324, 24, 0x153e91ff);
-    draw_centered_text(draw, 91, "RESET TO DEFAULTS", 2.5f,
+    if (reset) draw_rect(draw, LAYER_TEXT, Q(222), Q(79), Q(324), Q(24), 0x153e91ff);
+    draw_centered_text(draw, Q(91), "RESET TO DEFAULTS", Q(5)/2,
                        reset ? WCCOLOR_WHITE : WCCOLOR_YELLOW);
     if (p->selected) {
-        draw_centered_text(draw, 48, "KEYS CAN ONLY HAVE ONE ACTION", 2.5f, WCCOLOR_YELLOW);
-        draw_centered_text(draw, 22, "F1 TO CANCEL", 2.5f, WCCOLOR_WHITE);
+        draw_centered_text(draw, Q(48), "KEYS CAN ONLY HAVE ONE ACTION", Q(5)/2, WCCOLOR_YELLOW);
+        draw_centered_text(draw, Q(22), "F1 TO CANCEL", Q(5)/2, WCCOLOR_WHITE);
     } else {
-        draw_centered_text(draw, 48, "ARROWS MOVE    RETURN SETS KEY", 2.5f, WCCOLOR_PURPLE);
-        draw_centered_text(draw, 22, "DELETE CLEARS    ESC GOES BACK", 2.5f, WCCOLOR_WHITE);
+        draw_centered_text(draw, Q(48), "ARROWS MOVE    RETURN SETS KEY", Q(5)/2, WCCOLOR_PURPLE);
+        draw_centered_text(draw, Q(22), "DELETE CLEARS    ESC GOES BACK", Q(5)/2, WCCOLOR_WHITE);
     }
 }
 

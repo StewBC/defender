@@ -8,5 +8,5 @@ typedef struct {
 } Laser;
 Laser laser_make(Point ship, int direction, int color);
 bool laser_run(Laser *laser, DrawList *draw);
-Rect laser_world(const Laser *laser, double camera);
+Rect laser_world(const Laser *laser, Coord camera);
 #endif

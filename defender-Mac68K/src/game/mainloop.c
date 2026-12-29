@@ -1,12 +1,11 @@
 #include "game.h"
 #include "platform/storage.h"
-#include <stdio.h>
+#include "platform/decimal.h"
 #include <string.h>
 
 void game_init(Game *g, uint32_t seed)
 {
     memset(g, 0, sizeof *g);
-    effects_prepare();
     g->rng = seed;
     g->visual = seed ^ 0xa51d9b3u;
     scores_default(g->today);
@@ -86,13 +85,13 @@ static void next_player(Game *g)
 
 static void tally(Game *g, PlayerStats *p)
 {
-    char label[32];
-    snprintf(label, sizeof label, "ATTACK WAVE %lu", (unsigned long)p->wave);
-    draw_text(&g->draw, 280, 320, label, 3, WCCOLOR_CYAN);
-    draw_text(&g->draw, 312, 288, "COMPLETED", 3, WCCOLOR_CYAN);
-    draw_text(&g->draw, 296, 200, "BONUS X 100", 3, WCCOLOR_CYAN);
+    char label[32] = "ATTACK WAVE ";
+    decimal(label + 12, p->wave, 0);
+    draw_text(&g->draw, Q(280), Q(320), label, Q(3), WCCOLOR_CYAN);
+    draw_text(&g->draw, Q(312), Q(288), "COMPLETED", Q(3), WCCOLOR_CYAN);
+    draw_text(&g->draw, Q(296), Q(200), "BONUS X 100", Q(3), WCCOLOR_CYAN);
     for (int i = 0; i < g->revealed && p->humans; ++i)
-        draw_sprite(&g->draw, LAYER_TEXT, sprite_make(DB_HUMAN, 0, 296+24*i, 168, 3));
+        draw_sprite(&g->draw, LAYER_TEXT, sprite_make(DB_HUMAN, 0, Q(296+24*i), Q(168), Q(3)));
     if (g->timer--) return;
     if (++g->revealed > (p->humans ? p->humans : 1)) {
         g->state = INIT_NEW_LEVEL;
@@ -108,8 +107,8 @@ static void game_over(Game *g, PlayerStats *p)
     if (g->timer--) {
         int offset = g->players > 1 ? 24 : 0;
         if (offset)
-            draw_text(&g->draw, 299, 264, g->active ? "PLAYER TWO" : "PLAYER ONE", 3, WCCOLOR_RED);
-        draw_text(&g->draw, 307.5, 240-offset, "GAME OVER", 3, WCCOLOR_RED);
+            draw_text(&g->draw, Q(299), Q(264), g->active ? "PLAYER TWO" : "PLAYER ONE", Q(3), WCCOLOR_RED);
+        draw_text(&g->draw, Q(615)/2, Q(240-offset), "GAME OVER", Q(3), WCCOLOR_RED);
     } else if (p->score > g->today[7].score) {
         sound_play(&g->sound, SND_SCORETABLE);
         g->timer = 300;
@@ -158,17 +157,17 @@ static void initials(Game *g, const PlayerStats *p)
         g->blink = 15;
     }
     int font = WCCOLOR_PURPLE + g->active;
-    draw_text(&g->draw, 106, 360, g->active ? "PLAYER TWO" : "PLAYER ONE", 3, font);
-    draw_text(&g->draw, 106, 312, "YOU HAVE QUALIFIED FOR", 3, font);
-    draw_text(&g->draw, 106, 288, "THE DEFENDER HALL OF FAME", 3, font);
-    draw_text(&g->draw, 106, 240, "SELECT INITIALS WITH UP OR DOWN", 3, font);
-    draw_text(&g->draw, 106, 216, "PRESS FIRE TO ENTER INITIAL", 3, font);
+    draw_text(&g->draw, Q(106), Q(360), g->active ? "PLAYER TWO" : "PLAYER ONE", Q(3), font);
+    draw_text(&g->draw, Q(106), Q(312), "YOU HAVE QUALIFIED FOR", Q(3), font);
+    draw_text(&g->draw, Q(106), Q(288), "THE DEFENDER HALL OF FAME", Q(3), font);
+    draw_text(&g->draw, Q(106), Q(240), "SELECT INITIALS WITH UP OR DOWN", Q(3), font);
+    draw_text(&g->draw, Q(106), Q(216), "PRESS FIRE TO ENTER INITIAL", Q(3), font);
     for (int i = 0; i < 3; ++i) {
         char c[] = {g->initials[i], 0};
-        draw_text(&g->draw, 360+i*30, 144, c, 3, font);
+        draw_text(&g->draw, Q(360+i*30), Q(144), c, Q(3), font);
         if (i > g->cursor || (i == g->cursor && g->blink_off)) {
-            Sprite line = sprite_make(DB_COLORS, font, 360+i*30, 120, 6);
-            line.sx = 18;
+            Sprite line = sprite_make(DB_COLORS, font, Q(360+i*30), Q(120), Q(6));
+            line.sx = Q(18);
             draw_sprite(&g->draw, LAYER_TEXT, line);
         }
     }
@@ -253,11 +252,15 @@ void game_tick(Game *g, Input input)
     if (input.pressed & (INPUT_PAUSE|INPUT_PREFS)) game_finish_scene(g);
     g->background_pending = false;
     if (g->prefs.active || (input.pressed & INPUT_PREFS)) {
+        g->draw.picture = 0; /* The keyboard panel appends to the scene. */
         prefs_tick(&g->prefs, input, &g->draw);
     } else if ((input.pressed & INPUT_PAUSE) && g->state != PRE_FRONTEND && g->state != FRONTEND) {
         g->paused = !g->paused;
     } else if (!g->paused) {
-        draw_reset(&g->draw);
+        /* Keep the complete score sheet until a transition or overlay.
+           The last Hall tick has already advanced to FE_PRE_DEMO. */
+        if (!g->draw.picture || g->state != FRONTEND || g->front.state != FE_SCORES)
+            draw_reset(&g->draw);
         if (g->player.hyper) hyper(g);
         else advance(g);
         if (g->hud) {
@@ -273,8 +276,8 @@ void game_tick(Game *g, Input input)
         g->scene_count = g->draw.count;
     }
     if (g->paused && !g->prefs.active) {
-        draw_rect(&g->draw, LAYER_TEXT, 0, 0, VIEW_W, VIEW_H, 0x00000099);
-        draw_centered_text(&g->draw, 240, "PAUSED", 4, WCCOLOR_YELLOW);
+        draw_rect(&g->draw, LAYER_TEXT, 0, 0, Q(VIEW_W), Q(VIEW_H), 0x00000099);
+        draw_centered_text(&g->draw, Q(240), "PAUSED", Q(4), WCCOLOR_YELLOW);
     }
     g->overflow |= g->draw.overflow || g->ais.overflow || g->effects.overflow || g->bg.overflow;
 }

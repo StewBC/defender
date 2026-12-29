@@ -16,15 +16,15 @@ typedef struct {
     int count;
     bool overflow;
     Fragment debris[256];
-    float debris_angle[256];
+    uint16_t debris_angle[256];
 } Effects;
 
-void effects_prepare(void);
 void ship_speeds(Point speed[96], uint32_t seed);
 void fx_slices(struct Game *g, Point screen, int ttl, int id);
 void fx_score(struct Game *g, Point screen, int score);
 void fx_ship(struct Game *g);
 void fx_ground(struct Game *g);
 void fx_title(struct Game *g);
+void draw_slices(struct Game *g, const Effect *e);
 void effects_run(struct Game *g);
 #endif

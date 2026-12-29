@@ -1,5 +1,5 @@
 #include "actors.h"
-#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { FIRST_GROUP = 2 * GAME_FPS, GROUP_DELAY = 8 * GAME_FPS, GROUP_SIZE = 5,
@@ -29,11 +29,6 @@ void ais_reset(Game *g)
     g->scored = false;
 }
 
-Actor *ai_at(Ais *ais, int i)
-{
-    return &ais->pool[ais->order[i]];
-}
-
 ActorRef actor_ref(const Ais *ais, const Actor *a)
 {
     return (ActorRef){a - ais->pool, a->generation};
@@ -45,34 +40,16 @@ Actor *actor_find(Ais *ais, ActorRef ref)
     return a->id && a->generation == ref.generation ? a : NULL;
 }
 
-void actor_move(Actor *a, Point position)
-{
-    position.x = wrap_x(position.x);
-    a->world = position;
-}
-
-double actor_dx(double from, double to)
-{
-    /* Baiters, swarmers and bullets choose left if both paths tie. */
-    double dx = wrap_x(to - from);
-    return dx >= WORLD_W / 2 ? dx - WORLD_W : dx;
-}
-
-double actor_wrap_y(const Actor *a, double y)
-{
-    double h = a->sprite.src.h;
-    return y > FIELD_H - h ? h : y < h ? FIELD_H - h : y;
-}
-
 Rect ai_rect(const Actor *a)
 {
     const Sprite *s = &a->sprite;
-    double sx = fabs(s->sx), sy = fabs(s->sy);
-    Rect r = {a->world.x - s->px * sx, a->world.y - s->py * sy,
-              s->src.w * sx, s->src.h * sy};
+    /* Actor art is always drawn at three times the atlas size.
+       Only the signs and orientation vary over an animation. */
+    Rect r = {a->world.x - s->px * 3, a->world.y - s->py * 3,
+              s->src.w * 3, s->src.h * 3};
     if (a->id == DB_BOMBER) {
         /* worldRect keeps frame zero's width throughout the roll. */
-        r.w = 7 * sx;
+        r.w = Q(21);
         bomber_adjust(&r, a->frame);
     }
     return r;
@@ -90,12 +67,12 @@ static Actor *allocate(Game *g, int id, Point world)
     Actor *a = &ais->pool[i];
     if (!++ais->generation) ++ais->generation;
     *a = (Actor){.id = id, .generation = ais->generation,
-                 .sprite = sprite_make(id, 0, 0, 0, 3)};
+                 .sprite = sprite_make(id, 0, 0, 0, Q(3))};
     actor_move(a, world);
     switch (id) {
     case DB_BAITER: case DB_MUTANT: a->shoot = uniform(&g->rng, 45); break;
     case DB_POD: pod_init(g, a); break;
-    case DB_BOMBER: a->sprite.px = a->sprite.py = 2.5f; break;
+    case DB_BOMBER: a->sprite.px = a->sprite.py = 5 * HALF; break;
     case DB_BOMB: a->timer = 60; break;
     default: break;
     }
@@ -104,7 +81,7 @@ static Actor *allocate(Game *g, int id, Point world)
 
 static void append(Ais *ais, Actor *a)
 {
-    ais->order[ais->count++] = a - ais->pool;
+    ais->order[ais->count++] = (unsigned char *)a - (unsigned char *)&ais->pool;
 }
 
 Actor *ai_add(Game *g, int id, Point world)
@@ -156,7 +133,7 @@ static void fixups(Game *g)
         }
         Point pos = a->world;
         bool dead = a->dead;
-        float facing = a->sprite.sx;
+        Coord facing = a->sprite.sx;
         if (id == DB_HUMAN) human_release(g, a);
         if (id == DB_LANDER) {
             Actor *h = actor_find(ais, a->link);
@@ -239,13 +216,13 @@ void ais_bomb(Game *g)
 
 static void create_humans(Game *g)
 {
-    Sprite s = sprite_make(DB_HUMAN, 0, 0, 0, 3);
+    Sprite s = sprite_make(DB_HUMAN, 0, 0, 0, Q(3));
     for (int i = 0; i < g->stats[g->active].humans; ++i) {
-        double x = uniform(&g->rng, WORLD_W - 3 * s.src.w);
-        double y = floor(ground_height(&g->bg, x) - 2 * s.src.h);
+        Coord x = Q(uniform(&g->rng, WORLD_W - 3 * whole(s.src.w)));
+        Coord y = Q(whole(ground_height(&g->bg, x))) - 2 * s.src.h;
         Actor *h = ai_add(g, DB_HUMAN, (Point){x, y});
         if (!h) return;
-        if (!uniform(&g->rng, 2)) h->sprite.sx = -3;
+        if (!uniform(&g->rng, 2)) h->sprite.sx = -Q(3);
     }
 }
 
@@ -270,17 +247,17 @@ static bool create_group(Game *g, int id, int count)
     Rect safe = player_rect(&g->player);
     safe.x -= 2 * safe.w;
     safe.y -= 2 * safe.h;
-    if (g->player.direction < 0) safe.x -= fabs(g->velocity) * 16;
-    safe.w = safe.w * 5 + fabs(g->velocity) * 16;
+    if (g->player.direction < 0) safe.x -= abs(g->velocity) * 16;
+    safe.w = safe.w * 5 + abs(g->velocity) * 16;
     safe.h *= 5;
     bool visible = false;
     for (int i = 0; i < count; ++i) {
         Actor *a = allocate(g, id, (Point){0});
         if (!a) break;
         Rect r = a->sprite.src;
-        r.y = FIELD_H - 6 * r.h;
+        r.y = Q(FIELD_H) - 6 * r.h;
         do {
-            r.x = uniform(&g->rng, WORLD_W - 3 * r.w);
+            r.x = Q(uniform(&g->rng, WORLD_W - 3 * whole(r.w)));
         } while (!clear_spawn(g, r, safe));
         actor_move(a, (Point){r.x, r.y});
         append(&g->ais, a);
@@ -336,8 +313,8 @@ static void spawn(Game *g)
     }
     if (!ais->kill_timer--) {
         Point pos = g->player.world;
-        pos.x += g->player.direction * VIEW_W / 2;
-        pos.y += VIEW_H / 4;
+        pos.x += g->player.direction * Q(VIEW_W / 2);
+        pos.y += Q(VIEW_H / 4);
         Actor *a = ai_add(g, DB_BAITER, pos);
         if (a) actor_enter(g, a);
         ais->kill_timer = KILL_TIMEOUT;
@@ -362,7 +339,7 @@ static void run(Game *g, Actor *a)
 static void actors(Game *g, bool hyper)
 {
     Ais *ais = &g->ais;
-    uint16_t visible[MAX_ACTORS];
+    Actor *visible[MAX_ACTORS];
     int count = 0;
     for (int i = 0; i < ais->count; ++i) {
         Actor *a = ai_at(ais, i);
@@ -377,15 +354,28 @@ static void actors(Game *g, bool hyper)
             }
             run(g, a);
         }
-        if (in_view(a->world, g->camera)) visible[count++] = ais->order[i];
+        if ((uint32_t)a->world.y >= Q(VIEW_H)) continue;
+        Coord x = relative_x(a->world.x, g->camera);
+        if (x >= Q(VIEW_W)) continue;
+        /* These shooters all fire from their new pose. Landers use the
+           previous pose, so lander_run handles that case directly. */
+        if (!hyper) {
+            if (a->id == DB_SWARMER && !a->shoot--)
+                actor_shoot(g, a, a->world, SND_SWARMERSHOOT);
+            else if (a->id == DB_BAITER && !a->shoot--)
+                actor_shoot(g, a, a->world, SND_LANDERSHOOT);
+            else if (a->id == DB_MUTANT && !a->shoot--)
+                actor_shoot(g, a, a->world, SND_MUTANTSHOOT);
+        }
+        a->sprite.x = x;
+        visible[count++] = a;
     }
     /* A later lander can move a human already queued for this tick. */
     for (int i = 0; i < count; ++i) {
-        Actor *a = &ais->pool[visible[i]];
-        Point p = screen(g, a);
-        a->sprite.x = p.x;
-        a->sprite.y = p.y;
-        draw_sprite(&g->draw, LAYER_AI, a->sprite);
+        Actor *a = visible[i];
+        a->sprite.y = a->world.y;
+        DrawCommand *cmd = draw_reserve(&g->draw, LAYER_AI, DRAW_SPRITE);
+        if (cmd) cmd->data.sprite = a->sprite;
     }
 }
 
@@ -399,12 +389,4 @@ void ais_run(Game *g)
 void ais_hyper(Game *g)
 {
     actors(g, true);
-}
-
-void ais_scanner(Game *g)
-{
-    for (int i = 0; i < g->ais.count; ++i) {
-        Actor *a = ai_at(&g->ais, i);
-        scanner_mark(&g->bg, a->id, a->world, &g->visual);
-    }
 }

@@ -8,7 +8,7 @@
 #include <Timer.h>
 #include <Windows.h>
 #include <string.h>
-#include <stdio.h>
+#include "platform/decimal.h"
 #include "fused/screen.h"
 
 typedef struct {
@@ -19,6 +19,7 @@ typedef struct {
 } Plane;
 
 static Plane small;
+static Damage damage;
 static WindowPtr window;
 static Handle art;
 static PaletteHandle palette;
@@ -59,20 +60,32 @@ void display_meter_ticks(int ticks)
     meter.ticks += ticks;
 }
 
+static char *rate(char *out, uint32_t tenths)
+{
+    out = decimal(out, tenths/10, 0);
+    *out++ = '.';
+    *out++ = '0' + tenths%10;
+    return out;
+}
+
 static void meter_draw(int bottom)
 {
     if (!meter.enabled || bottom < 18) return;
     uint32_t now = mac_us(), elapsed = now-meter.start;
     if (meter.start) ++meter.frames;
     if (!meter.start) {
-        meter.text[0] = sprintf((char *)meter.text+1,"--.- fps    --.- ticks/s");
+        memcpy(meter.text, "\p--.- fps    --.- ticks/s", sizeof("--.- fps    --.- ticks/s"));
     } else if (elapsed < 2000000) {
         if (!invalidate) return;
     } else {
         unsigned long fps = (meter.frames*10000000ULL + elapsed/2)/elapsed;
         unsigned long hz = (meter.ticks*10000000ULL + elapsed/2)/elapsed;
-        meter.text[0] = sprintf((char *)meter.text+1,"%lu.%lu fps    %lu.%lu ticks/s",
-            fps/10,fps%10,hz/10,hz%10);
+        char *begin = (char *)meter.text+1;
+        char *p = rate(begin, fps);
+        memcpy(p," fps    ",8);
+        p = rate(p+8, hz);
+        memcpy(p," ticks/s",8);
+        meter.text[0] = (p+8)-begin;
     }
     if (!meter.start || elapsed >= 2000000) {
         meter.start = now;
@@ -109,8 +122,11 @@ static int allocate(Plane *p, CTabHandle table)
         p->world = NULL;
         return 0;
     }
-    /* Planes stay locked until disposal. Coordinates are relative to bounds. */
-    p->stride = (**p->map).rowBytes & 0x3fff;
+    /* QuickDraw may pad this to 336. Only private PixMap copies see the
+       pixels. Pack rows at 320 so prepared sprite and debris offsets match
+       on every device, without modifying QuickDraw's own handle. */
+    if (((**p->map).rowBytes & 0x3fff) < GAME_WIDTH) return 0;
+    p->stride = GAME_WIDTH;
     p->base = (unsigned char *)GetPixBaseAddr(p->map);
     return p->base != NULL;
 }
@@ -251,6 +267,7 @@ static void match_palette(CTabHandle table)
     if (matched) invalidate = 1;
     matched = NULL;
     if (table && shape_work) {
+        invalidate = 1; /* Calibration writes into the first two rows. */
         CGrafPtr port;
         GDHandle dev;
         GetGWorld(&port,&dev);
@@ -301,7 +318,7 @@ static int present_fused(const void *list, FrameCost *cost)
     int pixels = -1;
     if (scale == 2 && matched)
         pixels = direct_present(&direct,(Surface){small.base,small.stride},small.map,
-                                matched,matched_seed,invalidate || !using_fused);
+                                matched,matched_seed,invalidate || !using_fused,&damage);
     if (pixels < 0) {
         if (pixels == -2 || (matched && (screen_table()!=matched || (**matched).ctSeed!=matched_seed))) {
             /* A failed colour proof requires canonical pixels too. Retry
@@ -309,7 +326,7 @@ static int present_fused(const void *list, FrameCost *cost)
             rejected = matched;
             matched = NULL;
             raster_map(NULL,NULL);
-            if (!raster_draw(list,small.base,small.stride,GAME_WIDTH,GAME_HEIGHT)) {
+            if (!raster_update(list,small.base,small.stride,&damage,1)) {
                 SetGWorld(port,dev);
                 return 0;
             }
@@ -320,6 +337,7 @@ static int present_fused(const void *list, FrameCost *cost)
         Rect dst = {y,x,y+GAME_HEIGHT*scale,x+GAME_WIDTH*scale};
         PixMap frame = **small.map;
         frame.baseAddr = (Ptr)small.base;
+        frame.rowBytes = (short)(0x8000 | small.stride);
         if (matched) frame.pmTable = matched;
         CopyBits((BitMap *)&frame,&window->portBits,&src,&dst,srcCopy,NULL);
     }
@@ -339,7 +357,7 @@ int display_present(const void *list, FrameCost *cost)
     if (!focused) return 1;
     uint32_t start = cost ? mac_us() : 0;
     match_palette(screen_table());
-    if (!raster_draw(list,small.base,small.stride,GAME_WIDTH,GAME_HEIGHT)) return 0;
+    if (!raster_update(list,small.base,small.stride,&damage,invalidate)) return 0;
     if (cost) { *cost = (FrameCost){0}; cost->raster = (uint32_t)mac_us()-start; start += cost->raster; }
     int ok = present_fused(list,cost);
     if (cost) cost->copy = (uint32_t)mac_us()-start;

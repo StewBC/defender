@@ -70,7 +70,7 @@ static int same_screen(ScreenID a, ScreenID b)
 }
 
 int direct_present(DirectScreen *d, Surface src, PixMapHandle art, CTabHandle table,
-                   long seed, int refresh)
+                   long seed, int refresh, const Damage *damage)
 {
     Surface view;
     ScreenID id;
@@ -98,5 +98,5 @@ int direct_present(DirectScreen *d, Surface src, PixMapHandle art, CTabHandle ta
     }
     /* No yield or Toolbox call between the final check and the stores. */
     if (refresh) invalidate_history(src,d->history);
-    return 16*expand_fused(src,view,d->history,d->index[255]);
+    return 16*expand_fused(src,view,d->history,d->index[255],refresh ? NULL : damage);
 }

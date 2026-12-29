@@ -10,26 +10,23 @@ all: dist
 dist: terrain
 	cmake -S . -B build/release -DCMAKE_TOOLCHAIN_FILE="$(TOOLCHAIN)"
 	cmake --build build/release --parallel
-	mkdir -p build/dist
-	cp build/release/Defender.dsk build/release/Defender.bin build/dist/
-	ditto --rsrc build/release/Defender.APPL build/dist/Defender.APPL
+	PATH="$(R68)/bin:$$PATH" python3 tools/distribute.py
 
 build/sprites.inc: FORCE
 	python3 tools/sprites.py "$(COCOA)" build/assets $@
 
 assets: build/sprites.inc
 	python3 tools/art.py "$(COCOA)" build
-	python3 tools/sounds.py "$(COCOA)" build
+	python3 tools/sounds.py "$(COCOA)" build/mac22
 
-# Bake both landscape projections with the game's scan converter on the host.
-TERRAIN_SOURCES = tools/terrain.c src/game/background.c src/game/effects.c src/game/globals.c \
-                  src/game/sprites.c src/game/textout.c src/raster/raster.c
-build/terrain-tool: $(TERRAIN_SOURCES) build/sprites.inc $(wildcard src/*/*.h)
-	$(COMPILE) $(TERRAIN_SOURCES) -o $@ -lm
+# Trigonometry and polygon scan conversion are host-only work.
+build/terrain-tool: tools/terrain.c src/game/ridge.h src/game/globals.h src/game/fixed.h src/raster/terrain.h
+	mkdir -p build
+	$(COMPILE) tools/terrain.c -o $@ -lm
 
 terrain: assets build/terrain-tool
-	build/terrain-tool build/art.bin build/terrain.bin
-	python3 tools/terrain.py build/terrain.bin build/terrain.r
+	build/terrain-tool build/terrain.bin build/ground.inc
+	python3 tools/terrain.py build/terrain.bin build/terrain.r build/shards.inc
 
 clean:
 	rm -rf build

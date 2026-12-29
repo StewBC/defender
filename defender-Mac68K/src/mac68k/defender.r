@@ -6,7 +6,7 @@ resource 'SIZE' (-1) {
     ignoreChildDiedEvents, is32BitCompatible, notHighLevelEventAware,
     onlyLocalHLEvents, notStationeryAware, dontUseTextEditServices,
     reserved, reserved, reserved,
-    4096 * 1024, 2048 * 1024
+    4096 * 1024, 4096 * 1024
 };
 type 'SWDF' as 'STR ';
 resource 'SWDF' (0, purgeable) { "Defender by Stefan Wessels" };

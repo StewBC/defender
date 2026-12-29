@@ -23,7 +23,7 @@ typedef struct Game {
     PlayerStats stats[2];
     HighScore today[8], best[8];
     bool hud, vitals, scored, dirty, paused;
-    double camera, velocity;
+    Coord camera, velocity;
     Player player;
     Background bg;
     Effects effects;

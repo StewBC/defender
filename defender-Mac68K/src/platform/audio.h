@@ -17,7 +17,7 @@ typedef struct {
     AudioAction action;
     SoundId id;
     unsigned offset_ms;
-    float gain;
+    unsigned gain;
 } AudioCommand;
 
 typedef struct {

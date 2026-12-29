@@ -1,5 +1,5 @@
 #include "game/sprites.h"
-#include <math.h>
+#include <stdlib.h>
 #include <stddef.h>
 
 typedef struct {
@@ -37,28 +37,42 @@ void sprite_frame(Sprite *s, int frame)
     s->src = a->frames[a->indices ? a->indices[frame] : frame];
 }
 
-Sprite sprite_make(int id, int frame, float x, float y, float scale)
+/* Construct the final pose in place. The pivot always belongs to the
+   first frame, even for glyphs that change width with the frame. */
+static inline void init_sprite(Sprite *s, int id, int frame, Coord x, Coord y, Coord scale)
 {
-    Sprite s = {.id = id, .x = x, .y = y, .sx = scale, .sy = scale, .alpha = 1};
-    /* WCSpriteManager chooses the pivot before changing frames, including
-       for glyphs like M whose width differs from the first glyph's. */
-    sprite_frame(&s, 0);
-    s.px = s.src.w * 0.5;
-    s.py = s.src.h * 0.5;
-    if (frame) sprite_frame(&s, frame);
+    if ((unsigned)id >= DB_ART_COUNT) {
+        *s = (Sprite){.id=id,.x=x,.y=y,.sx=scale,.sy=scale,.alpha=ONE};
+        return;
+    }
+    const Animation *a = animation(id);
+    const Rect *base = &a->frames[a->indices ? a->indices[0] : 0];
+    s->src = (unsigned)frame < (unsigned)a->count ?
+             a->frames[a->indices ? a->indices[frame] : frame] : (Rect){0};
+    s->image = a->image;
+    s->id = id;
+    s->x = x;
+    s->y = y;
+    s->px = base->w >> 1;
+    s->py = base->h >> 1;
+    s->sx = s->sy = scale;
+    s->alpha = ONE;
+    s->rotation = 0;
+}
+
+Sprite sprite_make(int id, int frame, Coord x, Coord y, Coord scale)
+{
+    Sprite s;
+    init_sprite(&s,id,frame,x,y,scale);
     return s;
 }
 
-Sprite sprite_transform(Sprite s, SpriteGroup group)
+Sprite *draw_frame(DrawList *list, DrawLayer layer, int id, int frame, Coord x, Coord y, Coord scale)
 {
-    float angle = group.rotation * 0.01745329252f;
-    float c = cosf(angle), t = sinf(angle);
-    float x = s.x * group.scale, y = s.y * group.scale;
-    s.x = group.x + c * x - t * y;
-    s.y = group.y + t * x + c * y;
-    s.sx *= group.scale;
-    s.sy *= group.scale;
-    s.rotation += group.rotation;
+    DrawCommand *cmd = draw_reserve(list, layer, DRAW_SPRITE);
+    if (!cmd) return NULL;
+    Sprite *s = &cmd->data.sprite;
+    init_sprite(s,id,frame,x,y,scale);
     return s;
 }
 
@@ -66,25 +80,12 @@ void draw_reset(DrawList *list)
 {
     list->count = 0;
     list->overflow = false;
+    list->picture = 0;
 }
 
-/* Reserve the final slot first. In particular, avoid clearing and copying
-   two 80-byte temporaries for every star, scanner blip and glyph on 68K. */
-static DrawCommand *reserve(DrawList *list, DrawLayer layer, DrawKind kind)
+void draw_terrain(DrawList *list, Coord camera, bool scanner)
 {
-    if (list->count == DRAW_CAPACITY) {
-        list->overflow = true;
-        return NULL;
-    }
-    DrawCommand *cmd = &list->commands[list->count++];
-    cmd->layer = layer;
-    cmd->kind = kind;
-    return cmd;
-}
-
-void draw_terrain(DrawList *list, double camera, bool scanner)
-{
-    DrawCommand *cmd = reserve(list,LAYER_BACKGROUND,DRAW_TERRAIN);
+    DrawCommand *cmd = draw_reserve(list,LAYER_BACKGROUND,DRAW_TERRAIN);
     if (!cmd) return;
     cmd->data.terrain.camera = camera;
     cmd->data.terrain.scanner = scanner;
@@ -92,52 +93,27 @@ void draw_terrain(DrawList *list, double camera, bool scanner)
 
 void draw_burst(DrawList *list, Burst burst)
 {
-    DrawCommand *cmd = reserve(list,LAYER_AI,DRAW_BURST);
+    DrawCommand *cmd = draw_reserve(list,LAYER_AI,DRAW_BURST);
     if (cmd) cmd->data.burst = burst;
 }
 
-void draw_sprite(DrawList *list, DrawLayer layer, Sprite sprite)
+void draw_line(DrawList *list, DrawLayer layer, Coord x1, Coord y1, Coord x2, Coord y2,
+               Coord width, uint32_t rgba)
 {
-    DrawCommand *cmd = reserve(list,layer,DRAW_SPRITE);
-    if (cmd) cmd->data.sprite = sprite;
-}
-
-void draw_rect(DrawList *list, DrawLayer layer, float x, float y, float w, float h, uint32_t rgba)
-{
-    DrawCommand *cmd = reserve(list,layer,DRAW_RECT);
-    if (!cmd) return;
-    cmd->data.shape.rect = (Rect){x,y,w,h};
-    cmd->data.shape.rgba = rgba;
-}
-
-void draw_line(DrawList *list, DrawLayer layer, float x1, float y1, float x2, float y2,
-               float width, uint32_t rgba)
-{
-    DrawCommand *cmd = reserve(list,layer,DRAW_LINE);
+    DrawCommand *cmd = draw_reserve(list,layer,DRAW_LINE);
     if (!cmd) return;
     cmd->data.shape.rect = (Rect){x1,y1,x2-x1,y2-y1};
     cmd->data.shape.width = width;
     cmd->data.shape.rgba = rgba;
 }
 
-void draw_quad(DrawList *list, DrawLayer layer, Point a, Point b, Point c, Point d, uint32_t rgba)
+void draw_clip(DrawList *list, DrawLayer layer, Coord x, Coord y, Coord w, Coord h)
 {
-    DrawCommand *cmd = reserve(list,layer,DRAW_QUAD);
-    if (!cmd) return;
-    cmd->data.quad.points[0] = a;
-    cmd->data.quad.points[1] = b;
-    cmd->data.quad.points[2] = c;
-    cmd->data.quad.points[3] = d;
-    cmd->data.quad.rgba = rgba;
-}
-
-void draw_clip(DrawList *list, DrawLayer layer, float x, float y, float w, float h)
-{
-    DrawCommand *cmd = reserve(list,layer,DRAW_CLIP);
+    DrawCommand *cmd = draw_reserve(list,layer,DRAW_CLIP);
     if (cmd) cmd->data.shape.rect = (Rect){x,y,w,h};
 }
 
 void draw_unclip(DrawList *list, DrawLayer layer)
 {
-    reserve(list,layer,DRAW_UNCLIP);
+    draw_reserve(list,layer,DRAW_UNCLIP);
 }

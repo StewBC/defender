@@ -15,17 +15,14 @@ enum {
 };
 extern const uint32_t DB_SCORES[DB_ART_COUNT];
 
-Sprite sprite_make(int id, int frame, float x, float y, float scale);
+Sprite sprite_make(int id, int frame, Coord x, Coord y, Coord scale);
+Sprite *draw_frame(DrawList *list, DrawLayer layer, int id, int frame, Coord x, Coord y, Coord scale);
 void sprite_frame(Sprite *sprite, int frame);
 int sprite_count(int id);
 
-/* Transform a group of poses around a common origin before queuing. */
-typedef struct { float x, y, scale, rotation; } SpriteGroup;
-Sprite sprite_transform(Sprite sprite, SpriteGroup group);
-
-typedef struct { int font; float scale, alpha; } TextAttr;
-void draw_text(DrawList *list, float x, float y, const char *text, float scale, int font);
-void draw_centered_text(DrawList *list, float y, const char *text, float scale, int font);
-void draw_text_attrs(DrawList *list, float x, float y, const char *text, float scale,
+typedef struct { int font; Coord scale, alpha; } TextAttr;
+void draw_text(DrawList *list, Coord x, Coord y, const char *text, Coord scale, int font);
+void draw_centered_text(DrawList *list, Coord y, const char *text, Coord scale, int font);
+void draw_text_attrs(DrawList *list, Coord x, Coord y, const char *text, Coord scale,
                      int font, const TextAttr *attrs);
 #endif

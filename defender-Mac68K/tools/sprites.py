@@ -34,7 +34,7 @@ def rectangle(name, text, width, height):
         raise ValueError(f"rectangle outside {name}: {text}")
     if name == "font.png" and y < 6 * 2 * (h + 1):
         raise ValueError(f"font colour rows outside {name}: {text}")
-    return f"    {{{x}, {y}, {w}, {h}}},"
+    return f"    {{Q({x}), Q({y}), Q({w}), Q({h})}},"
 
 
 def generate(source):

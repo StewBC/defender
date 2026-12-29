@@ -1,5 +1,4 @@
 #include "actors.h"
-#include <math.h>
 
 /* WCBomber's sixteen poses rotate around (2.5,2.5). The hit box moves
    independently of the visual transform. Offsets are in source pixels. */
@@ -17,29 +16,84 @@ static const Roll roll[] = {
 
 void bomber_adjust(Rect *box, int frame)
 {
-    box->x += 3 * roll[frame].dx;
-    box->y += 3 * roll[frame].dy;
+    box->x += Q(3) * roll[frame].dx;
+    box->y += Q(3) * roll[frame].dy;
+}
+
+/* Formation X is always a multiple of 1/2. In half-units each
+   quadrant spans 3072 steps. Store round(2^20 * sin(i*pi/768))
+   for every eighth step and interpolate before rounding to 16.16. */
+static Coord displacement(const Actor *a, Coord x)
+{
+    static const int32_t sine[385] = {
+        0,4289,8579,12868,17157,21445,25733,30021,34308,38595,
+        42881,47167,51451,55735,60018,64299,68580,72860,77138,81415,
+        85691,89965,94238,98509,102778,107046,111312,115576,119839,124099,
+        128357,132613,136867,141118,145367,149614,153858,158100,162339,166575,
+        170808,175039,179267,183491,187713,191931,196146,200358,204567,208772,
+        212974,217172,221367,225557,229744,233927,238107,242282,246453,250620,
+        254783,258942,263096,267246,271391,275532,279669,283800,287927,292049,
+        296166,300278,304386,308488,312585,316676,320763,324844,328919,332989,
+        337054,341113,345166,349213,353255,357290,361320,365343,369361,373372,
+        377377,381376,385368,389354,393334,397307,401273,405232,409185,413131,
+        417070,421001,424926,428844,432755,436658,440554,444443,448324,452198,
+        456064,459922,463773,467616,471452,475279,479098,482910,486713,490508,
+        494295,498074,501844,505606,509360,513105,516841,520569,524288,527998,
+        531700,535392,539076,542750,546416,550072,553719,557357,560986,564605,
+        568215,571815,575405,578986,582558,586119,589671,593213,596745,600267,
+        603779,607280,610772,614254,617725,621186,624636,628076,631505,634924,
+        638333,641730,645117,648493,651858,655213,658556,661888,665210,668520,
+        671819,675106,678383,681648,684901,688144,691374,694593,697801,700997,
+        704181,707353,710513,713662,716798,719923,723036,726136,729224,732301,
+        735364,738416,741455,744482,747496,750498,753487,756464,759428,762379,
+        765318,768244,771157,774057,776944,779818,782679,785526,788361,791183,
+        793991,796786,799568,802336,805091,807832,810560,813275,815975,818662,
+        821336,823995,826641,829273,831891,834495,837086,839662,842224,844772,
+        847306,849826,852332,854823,857300,859762,862211,864645,867064,869469,
+        871859,874235,876596,878942,881274,883591,885893,888181,890453,892711,
+        894953,897181,899394,901591,903774,905941,908093,910231,912352,914459,
+        916550,918626,920687,922732,924761,926776,928774,930758,932725,934677,
+        936614,938534,940439,942328,944202,946060,947901,949727,951538,953332,
+        955110,956872,958618,960349,962063,963761,965443,967108,968758,970391,
+        972008,973609,975194,976762,978314,979849,981368,982871,984357,985827,
+        987281,988717,990137,991541,992928,994299,995652,996990,998310,999614,
+        1000901,1002171,1003425,1004661,1005881,1007084,1008271,1009440,1010592,1011728,
+        1012847,1013948,1015033,1016101,1017151,1018185,1019202,1020201,1021184,1022149,
+        1023098,1024029,1024943,1025840,1026720,1027582,1028428,1029256,1030067,1030861,
+        1031637,1032397,1033138,1033863,1034571,1035261,1035933,1036589,1037227,1037847,
+        1038451,1039037,1039605,1040156,1040690,1041207,1041705,1042187,1042651,1043098,
+        1043527,1043939,1044333,1044709,1045069,1045411,1045735,1046042,1046331,1046603,
+        1046857,1047094,1047313,1047515,1047699,1047865,1048015,1048146,1048260,1048357,
+        1048436,1048497,1048541,1048567,1048576,
+    };
+    unsigned phase = (unsigned)(x / HALF) * a->waves + (a->sine ? 0 : 3072);
+    unsigned quadrant = phase / 3072, step = phase % 3072;
+    if (quadrant & 1) step = 3072 - step;
+    int i = step >> 3, fraction = step & 7;
+    int y = sine[i] * 8;
+    if (fraction) y += (sine[i+1] - sine[i]) * fraction;
+    Coord rise = (y * a->amplitude + 64) >> 7;
+    return quadrant & 2 ? -rise : rise;
 }
 
 static void move(Actor *a)
 {
     Point pos = a->world;
-    pos.x += a->speed.x;
-    double theta = (6.283185307179586 / WORLD_W * a->waves) * pos.x;
-    double offset = (a->sine ? sin(theta) : cos(theta)) * a->amplitude;
+    pos.x = wrap_x(pos.x + a->speed.x);
+    Coord offset = displacement(a, pos.x);
     pos.y += a->speed.y + (offset - a->offset);
     pos.y = actor_wrap_y(a, pos.y);
     a->offset = offset;
-    actor_move(a, pos);
+    a->world = pos;
 }
 
 static void formation(Game *g, Point *speed, Point *world)
 {
-    speed->x = uniform(&g->rng, 7) + 7;
+    speed->x = Q(uniform(&g->rng, 7) + 7);
     if (uniform(&g->rng, 2)) speed->x = -speed->x;
-    speed->y = (uniform(&g->rng, 15) - 7.0) / 10;
-    world->x = uniform(&g->rng, WORLD_W);
-    world->y = uniform(&g->rng, FIELD_H / 2) + FIELD_H / 4.0;
+    speed->y = tenths((int)uniform(&g->rng, 15) - 7);
+    world->x = Q(uniform(&g->rng, WORLD_W));
+    world->y = Q(uniform(&g->rng, FIELD_H / 2)) + Q(FIELD_H)/4;
 }
 
 void bomber_create(Game *g, int count)
@@ -58,11 +112,11 @@ void bomber_create(Game *g, int count)
         a->sine = sine;
         do {
             actor_move(a, world);
-            world.x += a->sprite.src.w * 1.5 * spacing;
-            world.y += a->sprite.src.h * 1.5 * spacing;
+            world.x += a->sprite.src.w * 3 / 2 * spacing;
+            world.y += a->sprite.src.h * 3 / 2 * spacing;
             move(a);
             if (!in_view(a->world, g->camera)) break;
-            world.x = uniform(&g->rng, WORLD_W);
+            world.x = Q(uniform(&g->rng, WORLD_W));
         } while (true);
         ++spacing;
         sine = !sine;
@@ -85,8 +139,8 @@ void bomber_run(Game *g, Actor *a)
         a->color = (a->color + 1) % 3;
         const Roll *r = &roll[a->frame];
         sprite_frame(&a->sprite, r->frame + a->color * 4);
-        a->sprite.sx = r->sx;
-        a->sprite.sy = r->sy;
+        a->sprite.sx = Q(r->sx);
+        a->sprite.sy = Q(r->sy);
         a->sprite.rotation = r->angle;
         a->anim = 1;
     }

@@ -2,7 +2,7 @@
 #include "terrain.h"
 #include "game/effects.h"
 #include "game/sprites.h"
-#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
 
@@ -12,8 +12,8 @@ typedef struct { int left, top, right, bottom; } Box;
 typedef struct {
     Pixel *base;
     int stride, width, height;
-    double scale;
     Box clip;
+    Damage *damage;
 } Canvas;
 
 enum { CLEAR = 255, TRANSPARENT = 254, SHEETS = 4, RECORD = 12 };
@@ -23,24 +23,40 @@ static struct {
     int count;
 } art;
 
-/* The host decoder and the 68K share the same big-endian data. Byte loads
-   keep this independent of alignment, including in a relocated handle. */
-static unsigned word(const Pixel *p)
+/* The resource is big endian. On the Mac these fixed-size copies compile
+   to word and longword loads, even if the allocator did not align a handle. */
+static inline unsigned word(const Pixel *p)
 {
-    return p[0] * 256u + p[1];
+#ifdef __m68k__
+    uint16_t value;
+    memcpy(&value,p,sizeof value);
+    return value;
+#else
+    return p[0]*256u+p[1];
+#endif
 }
 
-static unsigned long token(const Pixel *p)
+static inline uint32_t token(const Pixel *p)
 {
-    return ((unsigned long)word(p) << 16) | word(p + 2);
+#ifdef __m68k__
+    uint32_t value;
+    memcpy(&value,p,sizeof value);
+    return value;
+#else
+    return ((uint32_t)word(p)<<16) | word(p+2);
+#endif
 }
 
-/* Keep the original resource immutable. Only opaque shape literals need a
-   second copy. Fractional crops still sample the original sheets, checking
-   transparency before mapping through a native fade ramp. */
+/* Crops and clipped blits sample the original sheets or shape streams,
+   applying the device palette after checking for transparency. */
 static const Terrain *terrain;
-static int sine(int angle);
-static int16_t turns[4500];
+/* Group the projected columns at load time. Each frame marks at most
+   21 terrain blocks and 11 scanner blocks, even while scrolling. */
+typedef struct { uint8_t top, bottom; } Extent;
+static uint16_t ridge_row[RIDGE_HEIGHT];
+static Extent ridge_bounds[2];
+static int solid_columns;
+static Extent extents[sizeof(Terrain) / sizeof(RidgeColumn) / TILE_W];
 static const Pixel *recent[256];
 static struct {
     Pixel ink[256], fade[16*256], dim[16*256];
@@ -53,10 +69,25 @@ int raster_terrain(const void *data, unsigned long size)
     terrain = NULL;
     if (!data || size != sizeof(Terrain)) return 0;
     const Pixel *p = data;
-    for (unsigned long i=0;i<size;i+=2) {
-        unsigned mask = p[i+1];
-        for (int y=p[i];mask;++y,mask>>=1)
-            if (y >= RIDGE_HEIGHT) return 0;
+    for (unsigned y=0;y<RIDGE_HEIGHT;++y) ridge_row[y]=y*RIDGE_WIDTH;
+    solid_columns = 1;
+    ridge_bounds[0] = ridge_bounds[1] = (Extent){RIDGE_HEIGHT,0};
+    for (unsigned i=0;i<sizeof extents/sizeof *extents;++i) {
+        unsigned top = RIDGE_HEIGHT, bottom = 0;
+        for (int col=0;col<TILE_W;++col) {
+            unsigned j = (i*TILE_W + col)*2;
+            unsigned mask = p[j+1];
+            if (!mask || mask>15 || (mask & (mask+1))) solid_columns = 0;
+            if (!mask) continue;
+            unsigned end = p[j]+32-__builtin_clz(mask);
+            if (end > RIDGE_HEIGHT) return 0;
+            top = imin(top,p[j]);
+            bottom = imax(bottom,end);
+        }
+        extents[i] = (Extent){top,bottom};
+        Extent *b = &ridge_bounds[i*TILE_W*sizeof(RidgeColumn) >= offsetof(Terrain,scanner)];
+        b->top = imin(b->top,top);
+        b->bottom = imax(b->bottom,bottom);
     }
     terrain = data;
     return 1;
@@ -64,10 +95,82 @@ int raster_terrain(const void *data, unsigned long size)
 
 unsigned long raster_work_size(void) { return native.size; }
 
+/* In the mapped workspace each common pose gets three lists of stores.
+   Each entry is a signed destination offset followed by its native pixels.
+   A negative offset ends the list. Keep the resource and work size intact,
+   using the ordinary row decoder for unusually large or dense shapes. */
+enum { UNPACKED = -2 };
+static inline void put_offset(Pixel *p, int16_t offset)
+{
+    memcpy(p,&offset,2);
+}
+
+static inline int offset_at(const Pixel *p)
+{
+    int16_t offset;
+    memcpy(&offset,p,2);
+    return offset;
+}
+
+static void prepare_blit(Pixel *out, const Pixel *shape, const Pixel *map)
+{
+    int h = word(shape+4), w = word(shape+6);
+    put_offset(out,UNPACKED);
+    if (w > RIDGE_WIDTH || (h-1)*RIDGE_WIDTH+w > INT16_MAX+1) return;
+    int longs = 2, words = 2, bytes = 2;
+    const Pixel *p = shape+8;
+    for (int y=0;y<h;++y) {
+        const Pixel *next = p+4+(token(p)&0xffffff);
+        p += 4;
+        while (p < next) {
+            unsigned op = token(p);
+            p += 4;
+            if ((op>>24) != 2) continue;
+            unsigned n = op&0xffffff;
+            longs += 6*(n/4);
+            words += 2*(n&2);
+            bytes += 4*(n&1);
+            p += (n+3)&~3u;
+        }
+    }
+    if (longs+words+bytes > p+4-shape) return;
+    Pixel *w2 = out+longs, *w1 = w2+words;
+    p = shape+8;
+    for (int y=0;y<h;++y) {
+        const Pixel *next = p+4+(token(p)&0xffffff);
+        p += 4;
+        int at = y*RIDGE_WIDTH;
+        while (p < next) {
+            unsigned op = token(p), n = op&0xffffff;
+            p += 4;
+            if ((op>>24) != 2) { at += n; continue; }
+            const Pixel *end = p+((n+3)&~3u);
+            for (;n>=4;n-=4,at+=4,p+=4,out+=6) {
+                put_offset(out,at);
+                out[2] = map[p[0]]; out[3] = map[p[1]];
+                out[4] = map[p[2]]; out[5] = map[p[3]];
+            }
+            if (n&2) {
+                put_offset(w2,at);
+                w2[2] = map[p[0]]; w2[3] = map[p[1]];
+                w2 += 4; p += 2; at += 2;
+            }
+            if (n&1) {
+                put_offset(w1,at++);
+                w1[2] = map[p[0]];
+                w1 += 4;
+            }
+            p = end;
+        }
+    }
+    put_offset(out,-1);
+    put_offset(w2,-1);
+    put_offset(w1,-1);
+}
+
 void raster_map(const Pixel *map, Pixel *work)
 {
-    const Pixel *source = art.data + native.start;
-    native.shapes = source;
+    native.shapes = map ? work : NULL;
     for (int i=0;i<256;++i) native.ink[i] = map ? map[i] : i;
     for (int i=0;i<16*256;++i) native.fade[i] = native.ink[art.fade[i]];
     /* Pause dims pixels already in device space. Merged device colours
@@ -78,27 +181,12 @@ void raster_map(const Pixel *map, Pixel *work)
         native.dim[l*256+native.ink[CLEAR]] = native.ink[CLEAR];
     }
     if (!map) return;
-    memcpy(work,source,native.size);
-    Pixel *p = work;
     for (int i=0;i<art.count;++i) {
-        int rows = word(p+4);
-        p += 8;
-        while (rows--) {
-            Pixel *next = p+4+(token(p)&0xffffff);
-            p += 4;
-            while (p<next) {
-                unsigned op = *p, n = token(p)&0xffffff;
-                p += 4;
-                if (op == 2) {
-                    for (unsigned j=0;j<n;++j) p[j] = map[p[j]];
-                    p += (n+3)&~3u;
-                }
-            }
-        }
-        p += 4;
+        unsigned long start = token(art.directory+i*RECORD+8);
+        prepare_blit(work+(start-native.start),art.data+start,map);
     }
-    native.shapes = work;
 }
+
 static inline Pixel device_color(Pixel p) { return native.ink[p]; }
 
 static bool valid_shape(const Pixel *p, unsigned long length)
@@ -166,7 +254,6 @@ int raster_init(const void *data, unsigned long size)
         pos = stop;
     }
     art.data = p;
-    for (int i=0;i<4500;++i) turns[i] = sine(i%3600);
     memset(recent,0,sizeof recent);
     native.start = token(art.directory+8);
     native.size = size-native.start;
@@ -179,44 +266,36 @@ const unsigned char *raster_palette(void)
     return art.data ? art.rgb : NULL;
 }
 
-static inline int min_i(int a, int b) { return a < b ? a : b; }
-static inline int max_i(int a, int b) { return a > b ? a : b; }
-static inline int snap(double x) { return (int)(x < 0 ? x - 0.5 : x + 0.5); }
-static inline int edge_x(const Canvas *c, double x) { return snap(x*c->scale); }
-static inline int edge_y(const Canvas *c, double y) { return snap(c->height - y*c->scale); }
-
-/* The 362 ground strips dominate software floating-point work. On a
-   software-FP 68K, read the high word of a positive binary64 and project
-   its leading bits in 1/1024 world units. The discarded part changes the
-   numerator by less than five. If this interval touches a rounding boundary
-   use the original floating-point rule, including at exact half pixels. */
-static inline int ground_edge(const Canvas *c, double v, bool vertical)
+/* Project 768 x 480 into 320 x 200. Round edges to nearest, ties away
+   from zero. The bounded numerator after shifting fits in a word.
+   Multiplying by 43691 and shifting right 17 divides a word by 3. */
+static inline int third(unsigned n)
 {
-#if defined(__m68k__) || defined(TEST_INTEGER_EDGES)
-    uint64_t bits;
-    memcpy(&bits,&v,sizeof bits);
-    uint32_t hi = bits >> 32;
-    unsigned shift = 1033u - (hi >> 20);
-    if (shift <= 20) {
-        unsigned q = ((hi & 0xfffff) | 0x100000) >> shift;
-        unsigned n = q * (c->width == 320 ? 5 : 4) + 6144;
-        unsigned edge = n / 12288, rem = n % 12288;
-        if (rem && rem < 12283)
-            return vertical ? c->height - (int)edge : (int)edge;
-    }
+#ifdef __m68k__
+    /* Prevent GCC replacing the multiply by a train of shifts and adds. */
+    __asm__("mulu.w #43691,%0" : "+d"(n) : : "cc");
+    return n >> 17;
+#else
+    return ((uint32_t)(uint16_t)n * 43691u) >> 17;
 #endif
-    return vertical ? edge_y(c,v) : edge_x(c,v);
+}
+
+static inline int edge(Coord v)
+{
+    uint32_t u = v < 0 ? -(uint32_t)v : (uint32_t)v;
+    int pixel = third((5*u + 6*ONE) >> 18);
+    return v < 0 ? -pixel : pixel;
 }
 
 static Box intersect(Box a, Box b)
 {
-    return (Box){max_i(a.left,b.left), max_i(a.top,b.top),
-                 min_i(a.right,b.right), min_i(a.bottom,b.bottom)};
+    return (Box){imax(a.left,b.left), imax(a.top,b.top),
+                 imin(a.right,b.right), imin(a.bottom,b.bottom)};
 }
 
-static Box bounds(const Canvas *c, Rect r)
+static Box bounds(Rect r)
 {
-    return (Box){edge_x(c,r.x), edge_y(c,r.y+r.h), edge_x(c,r.x+r.w), edge_y(c,r.y)};
+    return (Box){edge(r.x), edge(Q(VIEW_H)-r.y-r.h), edge(r.x+r.w), edge(Q(VIEW_H)-r.y)};
 }
 
 static Pixel ink(uint32_t rgba)
@@ -249,11 +328,40 @@ static Pixel ink(uint32_t rgba)
     return best;
 }
 
-static bool ridge_draw(Canvas *c, double camera, bool scanner)
+/* Input is nonempty and clipped to the 320 by 200 plane. */
+static inline void mark(Canvas *c, Box b)
 {
-    if (!terrain || c->width != RIDGE_WIDTH) return false;
+    if (!c->damage) return;
+    uint32_t bits = (UINT32_MAX >> ((unsigned)b.left/TILE_W)) &
+                    ~(UINT32_MAX >> (((unsigned)b.right+TILE_W-1)/TILE_W));
+    for (unsigned i=(unsigned)b.top/TILE_H;i<=((unsigned)b.bottom-1)/TILE_H;++i)
+        c->damage->painted[i] |= bits;
+}
+
+/* The supplied terrain contains solid runs of one through four pixels.
+   The ordinary 320-byte pitch needs no multiply or vertical clipping. */
+static __attribute__((noinline)) void solid_ridge(Pixel *dst, const RidgeColumn *col,
+                                                  int width, Pixel brown)
+{
+    do {
+        Pixel *at = dst++ + ridge_row[col->first];
+        unsigned mask = (col++)->mask;
+        at[0] = brown;
+        if (mask == 1) continue;
+        at[RIDGE_WIDTH] = brown;
+        if (mask <= 3) continue;
+        at[2*RIDGE_WIDTH] = brown;
+        if (mask == 15) at[3*RIDGE_WIDTH] = brown;
+    } while (--width);
+}
+
+static bool ridge_draw(Canvas *c, Coord camera, bool scanner)
+{
+    if (!terrain || (uint32_t)camera > Q(WORLD_W)) return false;
     int size = scanner ? RIDGE_MAP : RIDGE_WORLD;
-    int offset = snap(camera*(size*RIDGE_PHASES/(double)WORLD_W));
+    /* The landscape and scanner have 40/3 and 5/6 phases per world unit. */
+    uint32_t x5 = 5u*camera;
+    int offset = scanner ? (x5 + 3*ONE)/(6*ONE) : (x5 + 3*ONE/16)/(3*ONE/8);
     if (offset == size*RIDGE_PHASES) offset = 0;
     if ((unsigned)offset >= (unsigned)size*RIDGE_PHASES) return false;
     int phase = offset%RIDGE_PHASES;
@@ -264,7 +372,30 @@ static bool ridge_draw(Canvas *c, double camera, bool scanner)
     Pixel brown = device_color(ink(0x996633ff));
     if (c->clip.left >= end) return true;
     if (x < c->clip.left) { col += c->clip.left-x; x = c->clip.left; }
-    end = min_i(end,c->clip.right);
+    end = imin(end,c->clip.right);
+    if (c->damage && x < end) {
+        unsigned index = ((const Pixel *)col - (const Pixel *)terrain)/sizeof *col;
+        const Extent *span = extents + index/TILE_W;
+        int right = x + TILE_W - index%TILE_W;
+        for (int left=x;left<end;left=right,right+=TILE_W,++span) {
+            if (span->top < span->bottom)
+                mark(c,(Box){left,span->top,imin(end,right),span->bottom});
+        }
+    }
+    if (solid_columns && c->stride == RIDGE_WIDTH &&
+        c->clip.top <= ridge_bounds[scanner].top && c->clip.bottom >= ridge_bounds[scanner].bottom) {
+        if (x < end) solid_ridge(c->base+x,col,end-x,brown);
+        return true;
+    }
+    if (!c->clip.top && c->clip.bottom == RIDGE_HEIGHT) {
+        /* The complete playfield uses the row bounds checked on load. */
+        for (;x<end;++x,++col) {
+            int at = col->first*c->stride+x;
+            for (unsigned m=col->mask;m;m>>=1,at+=c->stride)
+                if (m&1) c->base[at] = brown;
+        }
+        return true;
+    }
     for (;x<end;++x,++col) {
         int y = col->first, at = y*c->stride+x;
         for (unsigned m=col->mask;m;m>>=1,at+=c->stride,++y)
@@ -279,10 +410,16 @@ static void fill(Canvas *c, Box b, Pixel color, int alpha)
     Pixel paint = device_color(color);
     b = intersect(b, c->clip);
     if (b.left >= b.right || b.top >= b.bottom) return;
+    mark(c,b);
     for (int y = b.top; y < b.bottom; ++y) {
         Pixel *row = c->base + y*c->stride;
         if (alpha == 255) {
-            memset(row + b.left, paint, b.right - b.left);
+            /* Scanner marks and stars usually cover one or two bytes. */
+            int w = b.right-b.left;
+            if (w <= 2) {
+                row[b.left] = paint;
+                if (w == 2) row[b.left+1] = paint;
+            } else memset(row+b.left,paint,w);
         } else if (color == CLEAR) {
             const Pixel *fade = native.dim + 256*((255-alpha+8)/17);
             for (int x = b.left; x < b.right; ++x) row[x] = fade[row[x]];
@@ -294,78 +431,65 @@ static void fill(Canvas *c, Box b, Pixel color, int alpha)
     }
 }
 
-/* Convex strips. Intersect at pixel centres in each row, using the same
-   integer endpoints on both sides of a shared terrain edge. */
-static void quad(Canvas *c, const Point points[4], uint32_t rgba)
+/* Stars and scanner marks are opaque squares at most two pixels
+   across. Project their far edge from the same numerator as the near
+   edge. Keep the general path for negative coordinates and overlays. */
+static __attribute__((noinline)) void dot(Canvas *c, const Rect *r, uint32_t rgba)
 {
-    int x[4], y[4], top = c->height, bottom = 0;
-    for (int i = 0; i < 4; ++i) {
-        x[i] = ground_edge(c,points[i].x,false);
-        y[i] = ground_edge(c,points[i].y,true);
-        top = min_i(top,y[i]);
-        bottom = max_i(bottom,y[i]);
+    unsigned x = 5u*r->x + 6*ONE;
+    unsigned y = 5u*(Q(VIEW_H)-r->y-r->h) + 6*ONE;
+    unsigned size = 5u*r->w;
+    int left = third(x >> 18), top = third(y >> 18);
+    if (left >= c->clip.right || top >= c->clip.bottom) return;
+    int right = imin(c->clip.right,imax(left+1,third((x+size) >> 18)));
+    int bottom = imin(c->clip.bottom,imax(top+1,third((y+size) >> 18)));
+    left = imax(left,c->clip.left);
+    top = imax(top,c->clip.top);
+    if (left >= right || top >= bottom) return;
+    if (c->damage) {
+        uint32_t mask = (0x80000000u >> (left >> 4)) | (0x80000000u >> ((right-1) >> 4));
+        c->damage->painted[top >> 2] |= mask;
+        c->damage->painted[(bottom-1) >> 2] |= mask;
     }
-    Pixel color = ink(rgba);
-    /* Flat scanner strips are often just one pixel wide. A subpixel strip
-       whose two edges round to the same column has no area to cover. */
-    if (x[0] == x[1] && x[2] == x[3] && y[0] == y[3] && y[1] == y[2]) {
-        fill(c, (Box){min_i(x[0],x[2]), top, max_i(x[0],x[2]), bottom}, color, rgba & 255);
-        return;
-    }
-    top = max_i(top,c->clip.top);
-    bottom = min_i(bottom,c->clip.bottom);
-    for (int row = top; row < bottom; ++row) {
-        int left = c->width, right = 0;
-        for (int i = 0; i < 4; ++i) {
-            int j = (i+1) & 3;
-            if ((y[i] <= row) == (y[j] <= row)) continue;
-            int a = y[i] < y[j] ? i : j, b = a == i ? j : i;
-            int height = y[b]-y[a];
-            int off = (2*(row-y[a])+1)*(x[b]-x[a]);
-            int col = x[a] + (off + (off < 0 ? -height : height))/(2*height);
-            left = min_i(left, col);
-            right = max_i(right, col);
-        }
-        fill(c, (Box){left,row,right,row+1}, color, rgba & 255);
+    Pixel *out = c->base + top*c->stride + left;
+    Pixel colour = device_color(ink(rgba));
+    out[0] = colour;
+    if (right-left == 2) out[1] = colour;
+    if (bottom-top == 2) {
+        out[c->stride] = colour;
+        if (right-left == 2) out[c->stride+1] = colour;
     }
 }
 
-static void stroke(Canvas *c, Rect r, double width, uint32_t rgba)
+/* All line commands are horizontal or vertical scanner rails. */
+static void stroke(Canvas *c, Rect r, Coord width, uint32_t rgba)
 {
     if (width <= 0 || (!r.w && !r.h)) return;
-    if (!r.w || !r.h) {
-        Rect rect = {r.x + (r.w ? (r.w < 0 ? r.w : 0) : -width/2),
-                     r.y + (r.h ? (r.h < 0 ? r.h : 0) : -width/2),
-                     r.w ? fabs(r.w) : width, r.h ? fabs(r.h) : width};
-        Box b = bounds(c,rect);
-        if (b.right == b.left) ++b.right;
-        if (b.bottom == b.top) ++b.bottom;
-        fill(c,b,ink(rgba),rgba & 255);
-        return;
-    }
-    double radius = width/(2*hypot(r.w,r.h));
-    double dx = -r.h*radius, dy = r.w*radius;
-    Point corners[4] = {{r.x+dx,r.y+dy},{r.x-dx,r.y-dy},
-                        {r.x+r.w-dx,r.y+r.h-dy},{r.x+r.w+dx,r.y+r.h+dy}};
-    quad(c,corners,rgba);
+    Rect rect = {r.x + (r.w ? imin(0,r.w) : -width/2),
+                 r.y + (r.h ? imin(0,r.h) : -width/2),
+                 r.w ? abs(r.w) : width, r.h ? abs(r.h) : width};
+    Box b = bounds(rect);
+    if (b.right == b.left) ++b.right;
+    if (b.bottom == b.top) ++b.bottom;
+    fill(c,b,ink(rgba),rgba & 255);
 }
 
 /* Return a precomputed pose only for a complete, unmodified crop. */
-static const Pixel *find_shape(const Sprite *s, int sheet, int pose)
+static __attribute__((noinline)) const Pixel *find_shape(const Sprite *s, int sheet, int pose)
 {
-    float scale = fabsf(s->sx);
-    if (scale != fabsf(s->sy)) return NULL;
-    int id = scale == 3 ? 0 : scale == 2 ? 1 : scale == 2.5f ? 2 :
-             scale == 4 ? 3 : scale == 1.98f ? 4 : scale == 1.67f ? 5 : -1;
-    if (id < 0 || s->src.x != (int)s->src.x || s->src.y != (int)s->src.y) return NULL;
-    unsigned long key = ((unsigned long)sheet << 28) | ((unsigned long)id << 24) |
-                        ((unsigned long)pose << 16) | ((unsigned)s->src.y << 8) |
-                        (unsigned)s->src.x;
+    Coord scale = abs(s->sx);
+    if (scale != abs(s->sy) || ((s->src.x | s->src.y | s->src.w | s->src.h) & (ONE-1))) return NULL;
+    int id = scale == Q(3) ? 0 : scale == Q(2) ? 1 : scale == Q(5)/2 ? 2 :
+             scale == Q(4) ? 3 : scale == Q(198)/100 ? 4 : scale == Q(167)/100 ? 5 : -1;
+    if (id < 0) return NULL;
+    uint32_t key = ((uint32_t)sheet << 28) | ((uint32_t)id << 24) |
+                   ((uint32_t)pose << 16) | ((uint32_t)s->src.y >> 8) |
+                   ((uint32_t)s->src.x >> 16);
     /* Keep directory entries, not mapped addresses, across palette changes. */
     unsigned slot = (key ^ (key>>8)*13 ^ (key>>16)*7 ^ (key>>24)) & 255;
     const Pixel *cached = recent[slot];
-    if (cached && token(cached)==key && s->src.w==word(cached+4) && s->src.h==word(cached+6))
-        return native.shapes + (token(cached+8)-native.start);
+    if (cached && token(cached)==key && s->src.w==Q(word(cached+4)) && s->src.h==Q(word(cached+6)))
+        return art.data + token(cached+8);
     int lo = 0, hi = art.count;
     while (lo < hi) {
         int mid = (lo+hi)/2;
@@ -373,21 +497,52 @@ static const Pixel *find_shape(const Sprite *s, int sheet, int pose)
         unsigned long found = token(entry);
         if (found < key) lo = mid+1;
         else if (found > key) hi = mid;
-        else if (s->src.w != word(entry+4) || s->src.h != word(entry+6)) return NULL;
+        else if (s->src.w != Q(word(entry+4)) || s->src.h != Q(word(entry+6))) return NULL;
         else {
             recent[slot] = entry;
-            return native.shapes + (token(entry+8)-native.start);
+            return art.data + token(entry+8);
         }
     }
     return NULL;
 }
 
-static void blit(Canvas *c, const Pixel *shape, int left, int top)
+/* All destination offsets were validated at palette setup. A fully
+   visible shape needs no row loop, skip tokens or per-run size tests. */
+static __attribute__((noinline)) void stamp(Pixel *dst, const Pixel *p)
+{
+    int at;
+    while ((at=offset_at(p)) >= 0) {
+        memcpy(dst+at,p+2,4);
+        p += 6;
+    }
+    p += 2;
+    while ((at=offset_at(p)) >= 0) {
+        memcpy(dst+at,p+2,2);
+        p += 4;
+    }
+    p += 2;
+    while ((at=offset_at(p)) >= 0) {
+        dst[at] = p[2];
+        p += 4;
+    }
+}
+
+static __attribute__((noinline)) void blit(Canvas *c, const Pixel *shape, int left, int top)
 {
     Box b = {left,top,left+(int)word(shape+6),top+(int)word(shape+4)};
+    if (native.shapes && c->stride == RIDGE_WIDTH &&
+        left >= c->clip.left && top >= c->clip.top &&
+        b.right <= c->clip.right && b.bottom <= c->clip.bottom) {
+        const Pixel *runs = native.shapes+(shape-art.data-native.start);
+        if (offset_at(runs) != UNPACKED) {
+            mark(c,b);
+            stamp(c->base+top*RIDGE_WIDTH+left,runs);
+            return;
+        }
+    }
     Box clip = intersect(b,c->clip);
     if (clip.left >= clip.right || clip.top >= clip.bottom) return;
-    bool inside = b.left == clip.left && b.right == clip.right;
+    mark(c,clip);
     const Pixel *p = shape+8;
     for (int y = top; y < clip.top; ++y) p += 4 + (token(p) & 0xffffff);
     for (int y = clip.top; y < clip.bottom; ++y) {
@@ -399,17 +554,8 @@ static void blit(Canvas *c, const Pixel *shape, int left, int top)
             int op = p[0], n = token(p) & 0xffffff;
             p += 4;
             if (op == 2) {
-                if (inside) {
-                    /* Typical glyph and hull runs are only a few bytes. */
-                    Pixel *out = row+x;
-                    int j = 0;
-                    for (;j+4<=n;j+=4) memcpy(out+j,p+j,4);
-                    for (;j<n;++j) out[j] = p[j];
-                }
-                else {
-                    int from = max_i(x,clip.left), to = min_i(x+n,clip.right);
-                    if (to > from) memcpy(row+from,p+(from-x),to-from);
-                }
+                int from = imax(x,clip.left), to = imin(x+n,clip.right);
+                for (int j=from;j<to;++j) row[j] = native.ink[p[j-x]];
                 p += (n+3) & ~3;
             }
             x += n;
@@ -417,167 +563,251 @@ static void blit(Canvas *c, const Pixel *shape, int left, int top)
     }
 }
 
-/* Uncached crops use the original indexed sheets, with fractional edges
-   retained until the final transform. Sampling is bounded by the clip. */
-static void scaled(Canvas *c, const Sprite *s, const Sheet *sheet, Box dst, const Pixel *fade)
+/* Build one axis of the nearest-neighbour resampler. Retain fractional
+   slice positions until a sample is taken. The common one-to-one case
+   (signature) skips the division. Reversed axes use the same centres. */
+static void samples(uint8_t *out, Coord start, Coord span, int size,
+                    int first, int count, bool reverse)
+{
+    int index = reverse ? count-1 : 0;
+    int increment = reverse ? -1 : 1;
+    if (reverse) first = size - count - first;
+    if (span == Q(size)) {
+        int p = whole(start + HALF) + first;
+        for (int i=0;i<count;++i,index+=increment) out[index] = p++;
+        return;
+    }
+    if (!(start & (ONE-1)) && span == ONE) {
+        memset(out,whole(start),count);
+        return;
+    }
+    /* Evaluate floor(start + (i+1/2)*span/size) exactly, even if
+       span/size is a repeating fraction. Carry the division remainder. */
+    Coord step = span/size;
+    int residual = span-step*size;
+    int error = (step&1)*size + residual*(2*first+1);
+    Coord pos = start + step/2 + step*first;
+    if (error >= 2*size) {
+        int carry = error/(2*size);
+        pos += carry;
+        error -= carry*(2*size);
+    }
+    for (int i=0;i<count;++i,index+=increment) {
+        out[index] = (uint32_t)pos>>16;
+        pos += step;
+        error += 2*residual;
+        if (error >= 2*size) {
+            ++pos;
+            error -= 2*size;
+        }
+    }
+}
+
+/* Each alien splits into twenty tiny crops. These destination sizes
+   use exact midpoint samples at halves, quarters or sixths of the crop.
+   Avoid the division and remainder loop for each axis of every piece. */
+static void chip(Pixel *out, int stride, const Sheet *sheet, const Pixel *fade,
+                 const Rect *r, int w, int h)
+{
+    int x0 = (r->x + (r->w >> w)) >> 16; /* Half for one column, quarter for two. */
+    int x1 = (r->x + (3*r->w >> 2)) >> 16;
+    int ys[3];
+    if (h == 2) {
+        ys[0] = (r->y + (3*r->h >> 2)) >> 16;
+        ys[1] = (r->y + (r->h >> 2)) >> 16;
+    } else {
+        ys[h/2] = (r->y + (r->h >> 1)) >> 16;
+        if (h == 3) {
+            int start = 6*r->y;
+            ys[0] = third((start+5*r->h)>>17);
+            ys[2] = third((start+r->h)>>17);
+        }
+    }
+    for (int j=0;j<h;++j) {
+        const Pixel *row = sheet->pixels + (sheet->height-1-ys[j])*sheet->width;
+        Pixel p = row[x0];
+        if (p != TRANSPARENT) out[0] = fade[p];
+        if (w == 2) {
+            p = row[x1];
+            if (p != TRANSPARENT) out[1] = fade[p];
+        }
+        if (j+1 < h) out += stride;
+    }
+}
+
+/* The two shaded laser segments share a 15-pixel source strip. Cache
+   sample positions only, so a new palette or fade level needs no rebuild. */
+static void strip(Pixel *out, const Pixel *src, const Pixel *fade,
+                  int width, int first, int count, bool reverse)
+{
+    static uint8_t centers[34][34];
+    uint8_t *x = centers[width];
+    if (!x[33]) {
+        for (int i=0;i<width;++i) x[i] = (2*i+1)*15/(2*width);
+        x[33] = 1;
+    }
+    int step = 1;
+    if (reverse) { first = width-first-1; step = -1; }
+    for (int i=0;i<count;++i,first+=step) {
+        Pixel p = src[x[first]];
+        if (p != TRANSPARENT) out[i] = fade[p];
+    }
+}
+
+/* All gameplay rotations are quarter turns. A non-cached crop, including
+   a dimmed pose, uses the original indexed sheet and native fade ramp. */
+static __attribute__((noinline)) void scaled(Canvas *c, const Sprite *s, const Sheet *sheet, Box dst,
+                   const Pixel *fade, int turn)
 {
     Box b = intersect(dst,c->clip);
     if (b.left >= b.right || b.top >= b.bottom) return;
-    int xs[320];
-    double dx = s->src.w / (dst.right-dst.left);
-    double dy = s->src.h / (dst.bottom-dst.top);
-    for (int x = b.left; x < b.right; ++x) {
-        int i = s->sx < 0 ? dst.right-1-x : x-dst.left;
-        xs[x] = (int)(s->src.x + (i+0.5)*dx);
-    }
-    for (int y = b.top; y < b.bottom; ++y) {
-        int j = s->sy < 0 ? y-dst.top : dst.bottom-1-y;
-        int v = (int)(s->src.y + (j+0.5)*dy);
-        if (v >= sheet->height) continue;
-        const Pixel *src = sheet->pixels + (sheet->height-1-v)*sheet->width;
-        Pixel *row = c->base + y*c->stride;
-        for (int x = b.left; x < b.right; ++x) {
-            if (xs[x] >= sheet->width) continue;
-            Pixel p = src[xs[x]];
-            if (p != TRANSPARENT) row[x] = fade[p];
+    mark(c,b);
+    int w = dst.right-dst.left, h = dst.bottom-dst.top;
+    int dx = b.left-dst.left, dy = b.top-dst.top;
+    int cols = b.right-b.left, rows = b.bottom-b.top;
+    if (!turn && s->src.h == ONE && !((s->src.x | s->src.y) & (ONE-1))) {
+        const Pixel *src = sheet->pixels + (sheet->height-1-(s->src.y>>16))*sheet->width +
+                           (s->src.x>>16);
+        if (s->src.w == ONE) {
+            if (*src == TRANSPARENT) return;
+            Pixel colour = fade[*src];
+            for (int y=b.top;y<b.bottom;++y) {
+                Pixel *out = c->base+y*c->stride+b.left;
+                if (cols <= 3) {
+                    out[0] = colour;
+                    if (cols >= 2) out[1] = colour;
+                    if (cols == 3) out[2] = colour;
+                } else memset(out,colour,cols);
+            }
+            return;
+        }
+        if (s->src.w == Q(15) && h == 1 && w <= 33) {
+            strip(c->base+b.top*c->stride+b.left,src,fade,w,dx,cols,s->sx<0);
+            return;
         }
     }
-}
-
-/* Invert the pivot transform, walking the source in 16.16 increments so
-   arbitrary rotation (in particular ground debris) needs no per-pixel FPU. */
-static void rotated(Canvas *c, const Sprite *s, const Sheet *sheet, const Pixel *fade)
-{
-    double theta = s->rotation * 0.017453292519943295;
-    double co = cos(theta), si = sin(theta);
-    double sx = s->sx*c->scale, sy = s->sy*c->scale;
-    double cx = s->x*c->scale, cy = c->height - s->y*c->scale;
-    double w = s->src.w, h = s->src.h;
-    double x = (w/2-s->px)*sx, y = (h/2-s->py)*sy;
-    double ox = cx + x*co - y*si, oy = cy - x*si - y*co;
-    double rx = (fabs(w*sx*co)+fabs(h*sy*si))/2;
-    double ry = (fabs(w*sx*si)+fabs(h*sy*co))/2;
-    Box b = intersect((Box){snap(ox-rx),snap(oy-ry),snap(ox+rx),snap(oy+ry)},c->clip);
-    if (b.left >= b.right || b.top >= b.bottom) return;
-    int du = snap(65536*co/sx), dv = snap(-65536*si/sy);
-    int u0 = snap(s->src.x*65536), v0 = snap(s->src.y*65536);
-    unsigned uw = snap(w*65536), vh = snap(h*65536);
-    double first = b.left + 0.5 - cx;
-    for (int row = b.top; row < b.bottom; ++row) {
-        double dy = cy - (row+0.5);
-        int u = snap(65536*(s->px+(first*co+dy*si)/sx));
-        int v = snap(65536*(s->py+(dy*co-first*si)/sy));
-        Pixel *out = c->base + row*c->stride;
-        for (int col = b.left; col < b.right; ++col, u += du, v += dv) {
-            if ((unsigned)u >= uw || (unsigned)v >= vh) continue;
-            int srcx = (u0+u)>>16, srcy = (v0+v)>>16;
-            if (srcx >= sheet->width || srcy >= sheet->height) continue;
-            Pixel p = sheet->pixels[(sheet->height-1-srcy)*sheet->width+srcx];
-            if (p != TRANSPARENT) out[col] = fade[p];
-        }
-    }
-}
-
-/* Ground fragments use one source pixel. Rotate the two coverage tests
-   directly, in screen coordinates. Effects advances in tenths of a degree;
-   interpolate a quarter-wave Q14 sine table instead of calling libm 512
-   times per destroyed-planet frame. No geometry or RNG state is changed. */
-static int sine(int angle)
-{
-    static const int16_t values[] = {
-        0,286,572,857,1143,1428,1713,1997,2280,2563,2845,3126,
-        3406,3686,3964,4240,4516,4790,5063,5334,5604,5872,6138,6402,
-        6664,6924,7182,7438,7692,7943,8192,8438,8682,8923,9162,9397,
-        9630,9860,10087,10311,10531,10749,10963,11174,11381,11585,11786,11982,
-        12176,12365,12551,12733,12911,13085,13255,13421,13583,13741,13894,14044,
-        14189,14330,14466,14598,14726,14849,14968,15082,15191,15296,15396,15491,
-        15582,15668,15749,15826,15897,15964,16026,16083,16135,16182,16225,16262,
-        16294,16322,16344,16362,16374,16382,16384,
-    };
-    int sign = angle >= 1800 ? -1 : 1;
-    if (angle >= 1800) angle -= 1800;
-    if (angle > 900) angle = 1800-angle;
-    int k = angle/10, rem = angle%10;
-    int value = values[k];
-    if (rem) value += (values[k+1]-value)*rem/10;
-    return sign*value;
-}
-
-static void particle(Canvas *c, const Sprite *s, Pixel color, bool square)
-{
-    /* 3072 subpixels represent both screen scales exactly, with eight
-       fractional bits per game unit. Constrain the scan to five rows. */
-    int unit = c->width == 320 ? 1280 : 1024;
-    int x = (int)(s->x*unit);
-    int y = c->height*3072 - (int)(s->y*unit);
-    if (square) {
-        int r = 4*unit;
-        Box box = {(x-r+1536)/3072,(y-r+1536)/3072,
-                   (x+r+1536)/3072,(y+r+1536)/3072};
-        fill(c,box,color,255);
+    if (!turn && w <= 2 && h <= 3 && w == cols && h == rows && s->sx > 0 && s->sy > 0) {
+        chip(c->base+b.top*c->stride+b.left,c->stride,sheet,fade,&s->src,w,h);
         return;
     }
-    int mx = x/3072, my = y/3072;
-    Box b = intersect((Box){mx-2,my-2,mx+3,my+3},c->clip);
-    if (b.left >= b.right || b.top >= b.bottom) return;
-    int angle = (int)(s->rotation*10 + 0.5f) % 3600;
-    if (angle < 0) angle += 3600;
-    int co = turns[angle+900], si = turns[angle];
-    int dx = b.left*3072 + 1536 - x, dy = b.top*3072 + 1536 - y;
-    int u = co*dx - si*dy, v = -si*dx - co*dy;
-    int rw = 9*unit*8192, rh = 6*unit*8192;
-    int dc = co*3072, ds = si*3072;
-    if (b.right-b.left == 5) {
-        /* Fixed five-column footprint. Bias once per fragment,
-           so each pixel needs just two unsigned comparisons. */
-        u += rw;
-        v += rh;
-        for (int j=b.top;j<b.bottom;++j,u-=ds,v-=dc) {
-            Pixel *row = c->base + j*c->stride + b.left;
-            int a = u, d = v;
-            for (int i=0;i<5;++i,a+=dc,d-=ds)
-                if ((unsigned)a < 2u*rw && (unsigned)d < 2u*rh) row[i] = color;
+    uint8_t xs[RIDGE_WIDTH], ys[RIDGE_WIDTH];
+    bool swap = turn & 1;
+    samples(xs,s->src.x,s->src.w,swap ? h : w,swap ? dy : dx,swap ? rows : cols,
+            (s->sx < 0) != (turn == 1 || turn == 2));
+    samples(ys,s->src.y,s->src.h,swap ? w : h,swap ? dx : dy,swap ? cols : rows,
+            (s->sy < 0) != (turn == 0 || turn == 1));
+    for (int j = 0; j < rows; ++j) {
+        Pixel *row = c->base + (b.top+j)*c->stride + b.left;
+        if (!swap) {
+            const Pixel *src = sheet->pixels + (sheet->height-1-ys[j])*sheet->width;
+            for (int i = 0; i < cols; ++i) {
+                Pixel p = src[xs[i]];
+                if (p != TRANSPARENT) row[i] = fade[p];
+            }
+        } else {
+            const Pixel *src = sheet->pixels + xs[j];
+            for (int i = 0; i < cols; ++i) {
+                Pixel p = src[(sheet->height-1-ys[i])*sheet->width];
+                if (p != TRANSPARENT) row[i] = fade[p];
+            }
         }
-        return;
     }
-    for (int j = b.top; j < b.bottom; ++j, u -= ds, v -= dc) {
-        Pixel *row = c->base + j*c->stride;
-        int a = u, d = v;
-        for (int i = b.left; i < b.right; ++i, a += dc, d -= ds)
-            if ((unsigned)(a+rw) < 2u*rw && (unsigned)(d+rh) < 2u*rh)
-                row[i] = color;
+}
+
+/* Quarter-pixel phases, projected at build time. Smaller footprints
+   repeat their first pixel to keep the twelve stores branch-free. */
+typedef struct { uint32_t mask; uint16_t offset[12]; } Shard;
+#include "shards.inc"
+
+static void shard(Canvas *c, Coord x, Coord y, unsigned angle, Pixel color)
+{
+    /* Input X wraps at VIEW_W. Add four pixels to Y before unsigned
+       division to accommodate debris crossing the top of the display. */
+    int u = third((5*x)>>16), v = third((5*(Q(VIEW_H)-y)+Q(48))>>16);
+    int left = (u>>2)-2, top = (v>>2)-6;
+    const Shard *shape = shards + shard_index[((angle+5)/10)%180][(v&3)*4+(u&3)];
+    uint32_t mask = shape->mask;
+    if (left >= c->clip.left && left+5 <= c->clip.right &&
+        top >= c->clip.top && top+5 <= c->clip.bottom) {
+        if (c->damage) {
+            uint32_t bits = (0x80000000u >> (left>>4)) | (0x80000000u >> ((left+4)>>4));
+            c->damage->painted[top>>2] |= bits;
+            c->damage->painted[(top>>2)+1] |= bits;
+        }
+        if (c->stride == RIDGE_WIDTH) {
+            Pixel *base = c->base + ridge_row[top] + left;
+            const uint16_t *at = shape->offset;
+            base[at[0]] = color; base[at[1]] = color; base[at[2]] = color;
+            base[at[3]] = color; base[at[4]] = color; base[at[5]] = color;
+            base[at[6]] = color; base[at[7]] = color; base[at[8]] = color;
+            base[at[9]] = color; base[at[10]] = color; base[at[11]] = color;
+            return;
+        }
+        for (int j=0;j<5;++j,mask>>=5) {
+            Pixel *row = c->base + (top+j)*c->stride + left;
+            if (mask&1) row[0] = color;
+            if (mask&2) row[1] = color;
+            if (mask&4) row[2] = color;
+            if (mask&8) row[3] = color;
+            if (mask&16) row[4] = color;
+        }
+    } else {
+        Box b = intersect(c->clip,(Box){left,top,left+5,top+5});
+        if (b.left >= b.right || b.top >= b.bottom) return;
+        mark(c,b);
+        mask >>= (b.top-top)*5 + b.left-left;
+        for (int j=b.top;j<b.bottom;++j,mask>>=5) {
+            Pixel *row = c->base + j*c->stride;
+            unsigned bits = mask;
+            for (int i=b.left;i<b.right;++i,bits>>=1)
+                if (bits&1) row[i] = color;
+        }
+    }
+}
+
+static void spark(Canvas *c, Coord x, Coord y, Pixel color)
+{
+    y = Q(VIEW_H)-y;
+    Box box = {edge(x-Q(4)),edge(y-Q(4)),edge(x+Q(4)),edge(y+Q(4))};
+    Box b = intersect(box,c->clip);
+    if (b.left >= b.right || b.top >= b.bottom) return;
+    mark(c,b);
+    int w = b.right-b.left;
+    for (int j=b.top;j<b.bottom;++j) {
+        Pixel *row = c->base + j*c->stride + b.left;
+        row[0] = color;
+        if (w >= 2) row[1] = color;
+        if (w >= 3) row[2] = color;
+        if (w == 4) row[3] = color;
     }
 }
 
 /* The view divides the world exactly. Reduce the common camera displacement
    once, then wrap the small integral velocity offsets with comparisons. */
-static bool burst_draw(Canvas *c, const Burst *b)
+static __attribute__((noinline)) bool burst_draw(Canvas *c, const Burst *b)
 {
-    int level = b->alpha >= 1 ? 15 : snap(b->alpha*15);
+    int level = b->alpha >= ONE ? 15 : nearest(b->alpha*15);
     if (level <= 0) return true;
-    Sprite s = sprite_make(DB_COLORS,b->swatch,0,0,1);
+    Sprite s = sprite_make(DB_COLORS,b->swatch,0,0,ONE);
     const Sheet *sheet = &art.sheets[0];
-    int x = (int)s.src.x, y = (int)s.src.y;
-    if (s.src.w != 1 || s.src.h != 1 || (unsigned)x >= (unsigned)sheet->width ||
+    int x = whole(s.src.x), y = whole(s.src.y);
+    if (s.src.w != ONE || s.src.h != ONE || (unsigned)x >= (unsigned)sheet->width ||
         (unsigned)y >= (unsigned)sheet->height) return false;
     Pixel index = sheet->pixels[(sheet->height-1-y)*sheet->width+x];
     if (index == TRANSPARENT) return true;
     Pixel color = native.fade[level*256+index];
     if (b->pieces) {
         if (!b->angles) return false;
-        double start = fmod(wrap_x(b->pieces[0].x+b->origin.x),VIEW_W);
+        Coord start = wrap_x(b->pieces[0].x+b->origin.x) % Q(VIEW_W);
         for (int i=0;i<256;++i) {
             const Fragment *d = b->pieces+i;
-            double dy = d->y + d->vy*b->age;
-            if (dy < -6 || dy > VIEW_H+6) continue;
-            double dx = start + 3*i + d->vx*b->age;
-            if (dx < 0) dx += VIEW_W;
-            if (dx >= 2*VIEW_W) dx -= 2*VIEW_W;
-            else if (dx >= VIEW_W) dx -= VIEW_W;
-            s.x = dx;
-            s.y = dy;
-            s.rotation = b->angles[i];
-            particle(c,&s,color,false);
+            Coord dy = d->y + Q(d->vy*b->age);
+            if (dy < -Q(6) || dy > Q(VIEW_H+6)) continue;
+            Coord dx = start + Q(3*i + d->vx*b->age);
+            if (dx < 0) dx += Q(VIEW_W);
+            if (dx >= Q(2*VIEW_W)) dx -= Q(2*VIEW_W);
+            else if (dx >= Q(VIEW_W)) dx -= Q(VIEW_W);
+            shard(c,dx,dy,b->angles[i],color);
         }
     } else {
         static Point speeds[96];
@@ -589,41 +819,18 @@ static bool burst_draw(Canvas *c, const Burst *b)
             ready = true;
         }
         for (int i=0;i<96;++i) {
-            double dx = b->origin.x + speeds[i].x*b->age;
-            if (dx < 0) dx += WORLD_W;
-            else if (dx >= WORLD_W) dx -= WORLD_W;
-            if (dx > VIEW_W+4) continue;
-            s.x = dx;
-            s.y = b->origin.y + speeds[i].y*b->age;
-            particle(c,&s,color,true);
+            Coord dx = b->origin.x + speeds[i].x*b->age;
+            if (dx < 0) dx += Q(WORLD_W);
+            else if (dx >= Q(WORLD_W)) dx -= Q(WORLD_W);
+            if (dx > Q(VIEW_W+4)) continue;
+            spark(c,dx,b->origin.y + speeds[i].y*b->age,color);
         }
     }
     return true;
 }
 
-/* Consecutive fragments share one swatch and fade. Validate those once,
-   consuming only commands with identical source, pivot, size and alpha.
-   Keep x, y and the debris angle independent. */
-static int particles(Canvas *c, const DrawCommand *cmd, int n, Pixel color)
+static __attribute__((noinline)) bool sprite(Canvas *c, const Sprite *s)
 {
-    const Sprite *first = &cmd->data.sprite;
-    const size_t metrics = offsetof(Sprite,rotation) - offsetof(Sprite,px);
-    bool square = first->sx == 8;
-    for (int i = 0; i < n; ++i) {
-        const Sprite *s = &cmd[i].data.sprite;
-        if (i && (cmd[i].kind != DRAW_SPRITE || cmd[i].layer != cmd->layer ||
-                  memcmp(first,s,offsetof(Sprite,x)) ||
-                  memcmp(&first->px,&s->px,metrics) ||
-                  memcmp(&first->alpha,&s->alpha,sizeof s->alpha) ||
-                  (square && s->rotation))) return i;
-        particle(c,s,color,square);
-    }
-    return n;
-}
-
-static bool sprite(Canvas *c, const DrawCommand *cmd, int n, int *index)
-{
-    const Sprite *s = &cmd->data.sprite;
     if (s->alpha <= 0 || !s->src.w || !s->src.h || !s->sx || !s->sy) return true;
     int i;
     switch (s->image) {
@@ -635,69 +842,123 @@ static bool sprite(Canvas *c, const DrawCommand *cmd, int n, int *index)
     }
     const Sheet *sheet = &art.sheets[i];
     Rect r = s->src;
-    if (!(r.x >= 0 && r.y >= 0 && r.w > 0 && r.h > 0 &&
-          r.x+r.w <= sheet->width && r.y+r.h <= sheet->height)) return false;
-    int level = s->alpha >= 1 ? 15 : snap(s->alpha*15);
+    if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
+        r.x > Q(sheet->width)-r.w || r.y > Q(sheet->height)-r.h) return false;
+    /* A scattering effect can have a hundred small pieces wrapped
+       to the far side of the world. Discard those before scaling. */
+    if (s->x >= Q(VIEW_W+128) && !s->rotation && abs(s->sx) <= Q(4) &&
+        abs(s->px) <= Q(16) && r.w <= Q(16)) return true;
+    int level = s->alpha >= ONE ? 15 : nearest(s->alpha*15);
     if (!level) return true;
-    const Pixel *fade = native.fade + level*256;
-    if (s->id == DB_COLORS && r.w == 1 && r.h == 1 && s->px == .5f && s->py == .5f &&
-        ((s->sx == 9 && s->sy == 6) || (s->sx == 8 && s->sy == 8 && !s->rotation))) {
-        Pixel pixel = sheet->pixels[(sheet->height-1-(int)r.y)*sheet->width+(int)r.x];
-        if (pixel != TRANSPARENT) *index += particles(c,cmd,n,fade[pixel]) - 1;
-        return true;
-    }
-    double x0 = -s->px*s->sx, y0 = -s->py*s->sy;
-    double x1 = x0 + r.w*s->sx, y1 = y0 + r.h*s->sy;
-    double left = s->sx < 0 ? x1 : x0, top = s->sy < 0 ? y0 : y1;
-    if (c->width == 320 && level == 15) {
-        int turn = !s->rotation ? 0 : s->rotation == 90 ? 1 :
-                   s->rotation == 180 ? 2 : s->rotation == 270 ? 3 : -1;
-        if (turn >= 0) {
-            int pose = (turn << 2) | (s->sy < 0 ? 2 : 0) | (s->sx < 0);
-            if (turn == 2) pose = (pose & 3) ^ 3; /* Same as flipping both axes. */
-            const Pixel *shape = find_shape(s,i,pose);
-            if (shape) {
-                double w = fabs(r.w*s->sx), h = fabs(r.h*s->sy);
-                for (int j = 0; j < turn; ++j) {
-                    double old = left;
-                    left = -top;
-                    top = old + w;
-                    double temp = w; w = h; h = temp;
-                }
-                int x = edge_x(c,s->x+left), y = edge_y(c,s->y+top);
-                /* Anchor the exhaust at the hull edge, including when facing
-                   left. Rounding both widths separately can open a 1px gap. */
-                if (!turn && (s->id == DB_THRUST || s->id == DB_IDLE) && s->px > r.w) {
-                    double half = (s->px-r.w)*fabs(s->sx);
-                    int hull = edge_x(c,s->x-half);
-                    x = hull + (s->sx < 0 ? edge_x(c,half*2) : -(int)word(shape+6));
-                }
-                blit(c,shape,x,y);
-                return true;
+    int turn = 0, pose = s->sx < 0;
+    Coord left, top, w = 0, h = 0;
+    if (!s->rotation && s->sy == Q(3) && abs(s->sx) == Q(3)) {
+        /* The common hull, glyph and explosion poses have an integral
+           scale. Their fractional pivots still use full 16.16 precision. */
+        left = 3*(pose ? s->px-r.w : -s->px);
+        top = 3*(r.h-s->py);
+        w = 3*r.w;
+        h = 3*r.h;
+    } else if (!s->rotation && s->sy == Q(3) && r.h == ONE &&
+               (r.w == ONE || r.w == Q(15)) && !(s->px | s->py)) {
+        /* Laser poses use the lower corner as their anchor. */
+        w = r.w == ONE ? abs(s->sx) : 15*abs(s->sx);
+        left = pose ? -w : 0;
+        top = h = Q(3);
+    } else {
+        turn = !s->rotation ? 0 : s->rotation == 90 ? 1 :
+               s->rotation == 180 ? 2 : s->rotation == 270 ? 3 : -1;
+        if (turn < 0) return false;
+        pose |= (turn << 2) | (s->sy < 0 ? 2 : 0);
+        if (turn == 2) pose = (pose & 3) ^ 3;
+        left = product(s->sx < 0 ? r.w-s->px : -s->px,s->sx);
+        top = product(s->sy < 0 ? -s->py : r.h-s->py,s->sy);
+        if (turn) {
+            w = product(r.w,abs(s->sx));
+            h = product(r.h,abs(s->sy));
+            for (int j=0;j<turn;++j) {
+                Coord old = left;
+                left = -top;
+                top = old + w;
+                Coord temp = w; w = h; h = temp;
             }
         }
     }
-    if (s->rotation) rotated(c,s,sheet,fade);
-    else {
-        Box b = {edge_x(c,s->x+left),edge_y(c,s->y+top),
-                 edge_x(c,s->x+left+fabs(r.w*s->sx)),edge_y(c,s->y+top-fabs(r.h*s->sy))};
-        if (b.left == b.right && r.w >= 1) ++b.right;
-        if (b.top == b.bottom && r.h >= 1) ++b.bottom;
-        scaled(c,s,sheet,b,fade);
+    int x = edge(s->x+left), y = edge(Q(VIEW_H)-s->y-top);
+    if (x >= c->clip.right || y >= c->clip.bottom) return true;
+    const Pixel *shape = level == 15 ? find_shape(s,i,pose) : NULL;
+    if (shape) {
+        /* Anchor the exhaust at the hull edge. Rounding both widths
+           independently can open a one-pixel gap on reversal. */
+        if (!turn && (s->id == DB_THRUST || s->id == DB_IDLE) && s->px > r.w) {
+            Coord half = product(s->px-r.w,abs(s->sx));
+            int hull = edge(s->x-half);
+            x = hull + (s->sx < 0 ? edge(half*2) : -(int)word(shape+6));
+        }
+        blit(c,shape,x,y);
+        return true;
     }
+    if (!turn && !w) {
+        w = product(r.w,abs(s->sx));
+        h = product(r.h,abs(s->sy));
+    }
+    Box b = {x,y,edge(s->x+left+w),edge(Q(VIEW_H)-s->y-top+h)};
+    if (b.left == b.right && r.w >= ONE) ++b.right;
+    if (b.top == b.bottom && r.h >= ONE) ++b.bottom;
+    scaled(c,s,sheet,b,native.fade + level*256,turn);
     return true;
 }
 
-int raster_draw(const void *list, unsigned char *pixels, int stride, int width, int height)
+/* Four scanlines per band. Write one tile per inner iteration, using
+   four longwords per row. Fixed size copies also handle odd pitches. */
+static __attribute__((noinline)) void erase_previous(Pixel *pixels, int stride,
+                                                     Pixel black, Damage *damage)
 {
-    const DrawList *draw = list;
+    uint32_t clear = black * 0x01010101u;
+    for (int i=0;i<TILE_ROWS;++i) {
+        uint32_t bits = damage->painted[i];
+        damage->changed[i] = bits;
+        damage->painted[i] = 0;
+        while (bits) {
+            unsigned left;
+            unsigned count = take_span(&bits,&left);
+            Pixel *start = pixels + i*TILE_H*stride + left;
+            for (int y=0;y<TILE_H;++y) {
+                Pixel *row = start+y*stride;
+                unsigned n = count;
+                do {
+                    memcpy(row, &clear, 4);
+                    memcpy(row+4, &clear, 4);
+                    memcpy(row+8, &clear, 4);
+                    memcpy(row+12, &clear, 4);
+                    row += TILE_W;
+                } while (--n);
+            }
+        }
+    }
+}
+
+static int render(const DrawList *draw, Pixel *pixels, int stride, Damage *damage, int reset)
+{
     if (!art.data || !pixels || !draw || draw->overflow ||
-        draw->count < 0 || draw->count > DRAW_CAPACITY || stride < width || stride > 65535 ||
-        !((width == 320 && height == 200) || (width == 256 && height == 160))) return 0;
-    Box full = {0,0,width,height};
-    Canvas c = {pixels,stride,width,height,(double)width / VIEW_W,full};
-    if (stride == width) memset(pixels,device_color(CLEAR),width*height);
-    else for (int y = 0; y < height; ++y) memset(pixels+y*stride,device_color(CLEAR),width);
+        draw->count < 0 || draw->count > DRAW_CAPACITY ||
+        stride < RIDGE_WIDTH || stride > 65535) return 0;
+    if (!reset && draw->picture && damage->picture == draw->picture) {
+        /* Keep painted for erasing this picture when it eventually changes.
+           The presenter still validates the device and runs the live meter. */
+        memset(damage->changed,0,sizeof damage->changed);
+        return 1;
+    }
+    Box full = {0,0,RIDGE_WIDTH,RIDGE_HEIGHT};
+    Canvas c = {pixels,stride,RIDGE_WIDTH,RIDGE_HEIGHT,full,damage};
+    Pixel black = device_color(CLEAR);
+    if (reset) {
+        if (stride == RIDGE_WIDTH) memset(pixels,black,RIDGE_WIDTH*RIDGE_HEIGHT);
+        else for (int y=0;y<RIDGE_HEIGHT;++y) memset(pixels+y*stride,black,RIDGE_WIDTH);
+        if (damage) memset(damage,0,sizeof *damage);
+    } else {
+        erase_previous(pixels,stride,black,damage);
+    }
     for (DrawLayer layer = LAYER_BACKGROUND; layer < LAYER_COUNT; ++layer) {
         c.clip = full;
         for (int i = 0; i < draw->count; ++i) {
@@ -710,18 +971,22 @@ int raster_draw(const void *list, unsigned char *pixels, int stride, int width, 
             case DRAW_BURST:
                 if (!burst_draw(&c,&cmd->data.burst)) return 0;
                 break;
-            case DRAW_CLIP: c.clip = intersect(bounds(&c,cmd->data.shape.rect),full); break;
+            case DRAW_CLIP: c.clip = intersect(bounds(cmd->data.shape.rect),full); break;
             case DRAW_UNCLIP: c.clip = full; break;
             case DRAW_SPRITE:
-                if (!sprite(&c,cmd,draw->count-i,&i)) return 0;
+                if (!sprite(&c,&cmd->data.sprite)) return 0;
                 break;
-            case DRAW_QUAD: quad(&c,cmd->data.quad.points,cmd->data.quad.rgba); break;
             case DRAW_LINE: stroke(&c,cmd->data.shape.rect,cmd->data.shape.width,
                                    cmd->data.shape.rgba); break;
             case DRAW_RECT: {
                 Rect r = cmd->data.shape.rect;
                 if (r.w <= 0 || r.h <= 0) break;
-                Box b = bounds(&c,r);
+                if (r.w <= Q(4) && r.w == r.h && r.x >= 0 && r.y <= Q(VIEW_H)-r.h &&
+                    (cmd->data.shape.rgba & 255) == 255) {
+                    dot(&c,&cmd->data.shape.rect,cmd->data.shape.rgba);
+                    break;
+                }
+                Box b = bounds(r);
                 if (b.left == b.right) ++b.right;
                 if (b.top == b.bottom) ++b.bottom;
                 uint32_t rgba = cmd->data.shape.rgba;
@@ -732,5 +997,21 @@ int raster_draw(const void *list, unsigned char *pixels, int stride, int width, 
             }
         }
     }
+    if (damage) {
+        damage->picture = draw->picture;
+        for (int i=0;i<TILE_ROWS;++i)
+            damage->changed[i] = reset ? ALL_TILES : damage->changed[i] | damage->painted[i];
+    }
     return 1;
+}
+
+int raster_draw(const void *list, Pixel *pixels, int stride, int width, int height)
+{
+    return width == RIDGE_WIDTH && height == RIDGE_HEIGHT &&
+           render(list,pixels,stride,NULL,1);
+}
+
+int raster_update(const void *list, Pixel *pixels, int stride, Damage *damage, int reset)
+{
+    return damage && render(list,pixels,stride,damage,reset);
 }

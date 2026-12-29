@@ -1,5 +1,5 @@
-/* Each channel owns at most one locked resource and a private header pointing
-   into it. All Resource Manager calls run from the application's event loop. */
+/* The game pins the sample bank at startup. Each channel borrows a sample
+   and owns its header, so queued buffers stay valid until the channel stops. */
 #include "audio.h"
 #include <MacMemory.h>
 #include <Resources.h>
@@ -9,7 +9,9 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { MAX_VOICES = 8, SOUND_BASE = 8192, PCM_START = 42 };
+enum { SOUND_BASE = 8192, PCM_START = 42 };
+enum { MAX_VOICES = 4, CHANNEL_FLAGS = initMono | initNoInterp };
+static Handle samples[SND_COUNT];
 
 typedef struct {
     SndChannelPtr channel;
@@ -42,31 +44,51 @@ static uint32_t read_be32(const unsigned char *p)
 
 static void release(Voice *v)
 {
-    if (v->resource) {
-        HUnlock(v->resource);
-        ReleaseResource(v->resource);
-    }
     *v = (Voice){.channel = v->channel};
 }
 
-static bool load(Voice *v, SoundId id)
+/* Accept only the inline mono buffer emitted by tools/sounds.py. The
+   playback header is always our own, never a pointer from the resource. */
+static bool valid_sample(Handle resource)
 {
-    Handle resource = Get1Resource(soundListRsrc, SOUND_BASE + id);
-    if (!resource) return false;
-    HLock(resource);
-    v->resource = resource;
     long size = GetHandleSize(resource);
     const unsigned char *data = (const unsigned char *)*resource;
-    /* Only accept the standard mono buffer layout emitted by sounds.py.
-       No file-supplied pointer or command is ever passed to Sound Manager. */
     if (!data || size <= PCM_START || read_be32(data + 16) != 20 ||
         read_be32(data + 24) != (uint32_t)(size - PCM_START) || data[40] != 0)
         return false;
     uint32_t rate = read_be32(data + 28);
-    if (rate != rate22050hz && rate != rate11025hz) return false;
-    v->header.sampleRate = rate;
+    return rate == rate22khz && !(size & 1);
+}
+
+static void free_samples(void)
+{
+    for (int i = 1; i < SND_COUNT; ++i) {
+        if (!samples[i]) continue;
+        HUnlock(samples[i]);
+        ReleaseResource(samples[i]);
+        samples[i] = NULL;
+    }
+}
+
+static bool preload(void)
+{
+    for (int i = 1; i < SND_COUNT; ++i) {
+        Handle h = Get1Resource(soundListRsrc, SOUND_BASE+i);
+        if (!h) return false;
+        HLock(h);
+        samples[i] = h;
+        if (!valid_sample(h)) return false;
+    }
+    return true;
+}
+
+static bool load(Voice *v, SoundId id)
+{
+    v->resource = samples[id];
+    const unsigned char *data = (const unsigned char *)*v->resource;
+    v->header.sampleRate = read_be32(data + 28);
     v->header.baseFrequency = 60;
-    v->frames = size - PCM_START;
+    v->frames = read_be32(data + 24);
     v->id = id;
     return true;
 }
@@ -152,9 +174,8 @@ void mac_audio_pause(int suspend)
     }
 }
 
-static void send_command(void *context, AudioCommand cmd)
+static void process_command(AudioCommand cmd)
 {
-    (void)context;
     Voice *active = NULL, *idle = NULL;
     for (unsigned i = 0; i < channels; ++i) {
         Voice *v = &voices[i];
@@ -165,7 +186,7 @@ static void send_command(void *context, AudioCommand cmd)
     }
     if (cmd.action == AUDIO_STOP_ALL || cmd.id <= SND_NONE || cmd.id >= SND_COUNT) return;
     /* About 35% as in SDL. 90 and 9 give an exact tenfold coast change. */
-    short amplitude = (short)(90 * cmd.gain + 0.5f);
+    short amplitude = (short)cmd.gain;
     if (cmd.action == AUDIO_GAIN) {
         if (active) {
             active->amplitude = amplitude;
@@ -179,6 +200,18 @@ static void send_command(void *context, AudioCommand cmd)
         return;
     }
     Voice *v = active ? active : idle;
+    /* Player death stops thrust immediately after requesting the explosion.
+       If every channel is occupied, release that loop one command early.
+       A failed interrupt must leave the old sample pinned. */
+    if (!v && cmd.action == AUDIO_PLAY && cmd.id == SND_PLAYERDIE) {
+        for (unsigned i = 0; i < channels; ++i) {
+            if (voices[i].id != SND_THRUST || !voices[i].looping) continue;
+            v = &voices[i];
+            if (!interrupt(v)) return;
+            release(v);
+            break;
+        }
+    }
     if (!v || (!active && !load(v, cmd.id))) {
         ++errors;
         if (v) release(v);
@@ -190,10 +223,17 @@ static void send_command(void *context, AudioCommand cmd)
     start(v);
 }
 
+static void send_command(void *context, AudioCommand cmd)
+{
+    (void)context;
+    process_command(cmd);
+}
+
 void mac_audio_close(void)
 {
     for (unsigned i = 0; i < channels; ++i) {
         Voice *v = &voices[i];
+        if (!v->channel) continue;
         if (SndDisposeChannel(v->channel, true) == noErr) {
             release(v);
             v->channel = NULL;
@@ -201,16 +241,31 @@ void mac_audio_close(void)
     }
     channels = 0;
     paused = false;
+    /* If disposal failed an asynchronous reader may still own a buffer.
+       Keep both the header and the bank alive until application exit. */
+    for (unsigned i = 0; i < MAX_VOICES; ++i)
+        if (voices[i].channel) return;
+    free_samples();
 }
 
 AudioOutput mac_audio_open(void)
 {
     mac_audio_close();
+    if (samples[1]) return (AudioOutput){0};
     errors = 0;
+    if (!preload()) {
+        free_samples();
+        ++errors;
+        return (AudioOutput){0};
+    }
     while (channels < MAX_VOICES) {
         Voice *v = &voices[channels];
-        if (SndNewChannel(&v->channel, sampledSynth, initMono, NULL) != noErr) break;
+        if (SndNewChannel(&v->channel, sampledSynth, CHANNEL_FLAGS, NULL) != noErr) break;
         ++channels;
+    }
+    if (!channels) {
+        free_samples();
+        ++errors;
     }
     return (AudioOutput){channels ? send_command : NULL, NULL};
 }

@@ -2,9 +2,9 @@
 
 void pod_init(Game *g, Actor *a)
 {
-    a->speed.x = (uniform(&g->rng, 30) - 15.0) / 10;
-    a->speed.y = (uniform(&g->rng, 30) - 15.0) / 10;
-    a->speed.x += a->speed.x > 0 ? 1 : -1;
+    a->speed.x = tenths((int)uniform(&g->rng, 30) - 15);
+    a->speed.y = tenths((int)uniform(&g->rng, 30) - 15);
+    a->speed.x += a->speed.x > 0 ? ONE : -ONE;
 }
 
 void pod_run(Game *g, Actor *a)
@@ -25,8 +25,8 @@ void pod_release(Game *g, Point world)
     for (int i = 0; i < 8; ++i) {
         Actor *a = ai_add(g, DB_SWARMER, world);
         if (!a) break;
-        a->speed.x = uniform(&g->rng, 20) - 10.0;
-        a->speed.y = uniform(&g->rng, 20) - 10.0;
+        a->speed.x = Q(uniform(&g->rng, 20)) - Q(10);
+        a->speed.y = Q(uniform(&g->rng, 20)) - Q(10);
         a->shoot = uniform(&g->rng, 120) + 22;
         ++p->swarmers;
         ++p->remaining;

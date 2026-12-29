@@ -1,50 +1,60 @@
 #include "globals.h"
-#include <math.h>
 
 uint32_t uniform(uint32_t *state, uint32_t limit)
 {
     return uniform_limit(state,limit);
 }
 
-double wrap_x(double x)
+Coord wrap_x(Coord x)
 {
-    if (x >= -WORLD_W && x < 2*WORLD_W) {
-        if (x < 0) x += WORLD_W;
-        return x >= WORLD_W ? x-WORLD_W : x;
-    }
-    double r = x - floor(x / WORLD_W) * WORLD_W;
-    return r >= WORLD_W ? 0 : r;
+    while (x < 0) x += Q(WORLD_W);
+    while (x >= Q(WORLD_W)) x -= Q(WORLD_W);
+    return x;
 }
 
-double near_x(double x, double reference)
+bool in_view(Point p, Coord camera)
 {
-    double delta = reference-x;
-    if (delta > -WORLD_W*1.5 && delta < WORLD_W*1.5) {
-        if (delta >= WORLD_W/2) return x+WORLD_W;
-        if (delta <= -WORLD_W/2) return x-WORLD_W;
-        return x;
-    }
-    return x + round((reference - x) / WORLD_W) * WORLD_W;
-}
-
-bool in_view(Point p, double camera)
-{
-    return wrap_x(p.x - camera) < VIEW_W && p.y >= 0 && p.y < VIEW_H;
+    return (uint32_t)p.y < Q(VIEW_H) && wrap_x(p.x - camera) < Q(VIEW_W);
 }
 
 bool intersects(Rect a, Rect b)
 {
+    if (a.y >= b.y+b.h || b.y >= a.y+a.h) return false;
     b.x = near_x(b.x + b.w/2, a.x + a.w/2) - b.w/2;
     return a.w > 0 && b.w > 0 && a.h > 0 && b.h > 0 &&
-           a.x < b.x+b.w && b.x < a.x+a.w && a.y < b.y+b.h && b.y < a.y+a.h;
+           a.x < b.x+b.w && b.x < a.x+a.w;
 }
 
-void cubic(double *pos, double *speed, double dest, double t)
+/* Expand the cubic once per time step. Q32 coefficients let the 030
+   accumulate both products before rounding the new 16.16 value. */
+typedef struct { int32_t pe, pc, ve, vc; } Coefficients;
+#define COEF(n) ((int32_t)(((n) * INT64_C(4294967296) + 500000000) / 1000000000))
+#define CURVE(t) {COEF((t)*(t)*(3000-2*(t))), COEF((t)*(1000-(t))*(1000-(t))), \
+                  COEF(6000*(t)*(1000-(t))), COEF(1000*(t)*(4000-3*(t)))}
+
+static const Coefficients steps[] = {
+    CURVE(10), CURVE(26), CURVE(40), CURVE(48), CURVE(60), CURVE(80)
+};
+
+static inline void step(Coord *pos, Coord *speed, Coord dest, const Coefficients *k)
 {
-    double c = *speed, e = dest - *pos;
-    double a = c - e - e, b = e + e + e - c - c;
-    *pos += ((a*t + b)*t + c)*t;
-    *speed = ((a+a+a)*t + (b+b))*t + c;
+    int32_t c = *speed, e = dest - *pos;
+    const int64_t half = INT64_C(1) << 31;
+    *pos += (int32_t)(((int64_t)k->pe*e + (int64_t)k->pc*c + half) >> 32);
+    *speed += (int32_t)(((int64_t)k->ve*e - (int64_t)k->vc*c + half) >> 32);
+}
+
+void cubic(Coord *pos, Coord *speed, Coord dest, Curve curve)
+{
+    step(pos,speed,dest,&steps[curve]);
+}
+
+/* Pursuit updates both axes at the same time step. */
+void cubic_xy(Point *pos, Point *speed, Coord x, Coord y, Curve curve)
+{
+    const Coefficients *k = &steps[curve];
+    step(&pos->x, &speed->x, x, k);
+    step(&pos->y, &speed->y, y, k);
 }
 
 void add_score(PlayerStats *p, uint32_t points)

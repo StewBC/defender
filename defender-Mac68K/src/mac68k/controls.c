@@ -61,6 +61,7 @@ void controls_save(const Controls *c, uint8_t *data)
 void controls_clear(Controls *c, const uint8_t keys[16])
 {
     c->input = (Input){0};
+    if (keys) memcpy(c->physical,keys,sizeof c->physical);
     for (int i=0;i<128;++i) {
         int down = keys ? keys[i/8] & (1<<(i%8)) : c->down[i];
         c->down[i] = down ? SUPPRESS : 0;
@@ -81,6 +82,7 @@ void controls_apply(Controls *c, Prefs *p, bool was_menu)
 void controls_key(Controls *c, Prefs *p, int key, bool down)
 {
     if (key < 0 || key >= 128 || down == !!c->down[key]) return;
+    c->physical[key/8] ^= 1u<<(key%8);
     c->down[key] = down ? HELD : 0;
     if (down && p->selected && key != F1_KEY) {
         if (names[key]) {
@@ -109,4 +111,19 @@ void controls_key(Controls *c, Prefs *p, int key, bool down)
             if (c->map[i]!=NONE && d[c->map[i]]==HELD) mask |= actions[i/2];
     }
     input_change(&c->input,mask);
+}
+
+/* Merge pending events and GetKeys. The event handler has already updated
+   physical, including taps that started and ended between two game ticks.
+   Preserve ascending key order when several keys change together. */
+void controls_sample(Controls *c, Prefs *p, const uint8_t keys[16])
+{
+    /* The asynchronous key map may lead the Command-Q keyDown event. */
+    bool command = keys[55/8] & (1u<<(55%8));
+    for (int i=0;i<16;++i) {
+        unsigned state = command ? 0 : keys[i];
+        unsigned change = state ^ c->physical[i];
+        for (int k=8*i;change;++k,change>>=1,state>>=1)
+            if (change&1) controls_key(c,p,k,state&1);
+    }
 }

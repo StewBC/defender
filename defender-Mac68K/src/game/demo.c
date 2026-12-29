@@ -1,18 +1,18 @@
 #include "game.h"
-#include <stdio.h>
+#include "platform/decimal.h"
 
 /* The scripted rescue has its own cast, independent of live AI and scores.
    WCDemo keeps its camera at 720 throughout. Use screen positions here and
    add that offset only when marking the scanner. */
-enum { DEMO_LEFT = 720, DEMO_X = 680, FIRE_Y = 320, ENTRY_TICKS = 22 };
+enum { DEMO_LEFT = Q(720), DEMO_X = Q(680), FIRE_Y = Q(320), ENTRY_TICKS = 22 };
 static const struct {
     Point pos;
     const char *name;
     int name_x, score_x;
 } chart[] = {
-    {{165,294}, "LANDER",  140,158}, {{330,294}, "MUTANT", 298,318},
-    {{505,294}, "BAITER",  475,495}, {{170,182}, "BOMBER", 138,158},
-    {{334,182}, "POD",     322,314}, {{505,182}, "SWARMER",469,495}
+    {{Q(165),Q(294)}, "LANDER",  140,158}, {{Q(330),Q(294)}, "MUTANT", 298,318},
+    {{Q(505),Q(294)}, "BAITER",  475,495}, {{Q(170),Q(182)}, "BOMBER", 138,158},
+    {{Q(334),Q(182)}, "POD",     322,314}, {{Q(505),Q(182)}, "SWARMER",469,495}
 };
 
 static DemoSprite appear(Game *g, int id, Point pos)
@@ -23,14 +23,14 @@ static DemoSprite appear(Game *g, int id, Point pos)
 
 /* WCDemo triples the human pivot, so its feet are 36 units below
    the carrier. Fit the flight legs to the IIgs ridge at each end. */
-static double landing_y(const Game *g, double x)
+static Coord landing_y(const Game *g, Coord x)
 {
-    return ground_height(&g->bg, DEMO_LEFT + x) + 36;
+    return ground_height(&g->bg, DEMO_LEFT + x) + Q(36);
 }
 
-static double between(double from, double to, int tick, int ticks)
+static Coord between(Coord from, Coord to, int tick, int ticks)
 {
-    return from + (to-from) * tick / ticks;
+    return from + (Coord)((int64_t)(to-from) * tick / ticks);
 }
 
 void demo_init(Game *g)
@@ -41,9 +41,9 @@ void demo_init(Game *g)
     g->stats[g->active].ground = true;
     g->front.demo = (Demo){
         .state = DEMO_LANDER_ENTER,
-        .ship = {.id = DB_PLAYER, .pos = {100,352}},
+        .ship = {.id = DB_PLAYER, .pos = {Q(100),Q(352)}},
         .human = {.id = DB_HUMAN, .pos = {DEMO_X,landing_y(g, DEMO_X)}},
-        .target = appear(g, DB_LANDER, (Point){DEMO_X,360})
+        .target = appear(g, DB_LANDER, (Point){DEMO_X,Q(360)})
     };
 }
 
@@ -74,12 +74,12 @@ static void animate(Game *g, DemoSprite *actor)
         if (id == DB_BOMBER) step = 4;
         actor->frame = (actor->frame + step) % sprite_count(id);
     }
-    Sprite s = sprite_make(id, actor->frame, actor->pos.x, actor->pos.y, 3);
+    Sprite s = sprite_make(id, actor->frame, actor->pos.x, actor->pos.y, Q(3));
     if (id == DB_HUMAN) {
         s.py *= 3;
-        s.sx = -3;
+        s.sx = -Q(3);
     }
-    if (id == DB_PLAYER && g->front.demo.state == DEMO_PLAYER_RETURNS_HOME) s.sx = -3;
+    if (id == DB_PLAYER && g->front.demo.state == DEMO_PLAYER_RETURNS_HOME) s.sx = -Q(3);
     draw_sprite(&g->draw, LAYER_AI, s);
 }
 
@@ -104,12 +104,12 @@ static bool shoot(Game *g)
 static void labels(Game *g)
 {
     Demo *d = &g->front.demo;
-    draw_text(&g->draw, 348, 388, "SCANNER", 2, d->font);
+    draw_text(&g->draw, Q(348), Q(388), "SCANNER", Q(2), d->font);
     for (int i = 0; i < d->count; i++) {
         char score[16];
-        snprintf(score, sizeof score, "%lu", (unsigned long)DB_SCORES[i + DB_LANDER]);
-        draw_text(&g->draw, chart[i].name_x, chart[i].pos.y - 32, chart[i].name, 2, d->font);
-        draw_text(&g->draw, chart[i].score_x, chart[i].pos.y - 52, score, 2, d->font);
+        decimal(score, DB_SCORES[i + DB_LANDER], 0);
+        draw_text(&g->draw, Q(chart[i].name_x), chart[i].pos.y - Q(32), chart[i].name, Q(2), d->font);
+        draw_text(&g->draw, Q(chart[i].score_x), chart[i].pos.y - Q(52), score, Q(2), d->font);
     }
 }
 
@@ -123,43 +123,43 @@ bool demo_run(Game *g)
         break;
     case DEMO_LANDER_GET_HUMAN:
         if (!d->lifting) {
-            target->y = between(360, human->y, ++d->motion, 98);
+            target->y = between(Q(360), human->y, ++d->motion, 98);
             if (d->motion == 98) {
                 d->lifting = true;
                 d->motion = 0;
             }
         } else {
             if (d->motion < 85)
-                target->y = between(landing_y(g, DEMO_X), 321, ++d->motion, 85);
-            else target->y += 3;
+                target->y = between(landing_y(g, DEMO_X), Q(321), ++d->motion, 85);
+            else target->y += Q(3);
             *human = *target;
             if (shoot(g)) d->state = DEMO_PLAYER_CATCH_HUMAN;
         }
         break;
     case DEMO_PLAYER_CATCH_HUMAN:
-        ship->x += 13;
-        ship->y -= 3.5;
-        human->y -= 3;
+        ship->x += Q(13);
+        ship->y -= Q(7)/2;
+        human->y -= Q(3);
         if (ship->x >= human->x) {
-            fx_score(g, (Point){ship->x - 48, ship->y}, 500);
+            fx_score(g, (Point){ship->x - Q(48), ship->y}, 500);
             d->motion = 0;
             d->state = DEMO_PLAYER_LOWERS_HUMAN;
         }
         break;
     case DEMO_PLAYER_LOWERS_HUMAN:
-        ship->y = between(194.5, landing_y(g, ship->x), ++d->motion, 43);
+        ship->y = between(Q(389)/2, landing_y(g, ship->x), ++d->motion, 43);
         *human = *ship;
         if (d->motion == 43) {
             d->motion = 0;
-            fx_score(g, (Point){ship->x - 48, ship->y}, 500);
+            fx_score(g, (Point){ship->x - Q(48), ship->y}, 500);
             d->state = DEMO_PLAYER_RETURNS_HOME;
         }
         break;
     case DEMO_PLAYER_RETURNS_HOME:
-        ship->x -= 13;
-        ship->y = between(human->y, 352, ++d->motion, 45);
+        ship->x -= Q(13);
+        ship->y = between(human->y, Q(352), ++d->motion, 45);
         if (d->motion == 45) {
-            *ship = (Point){100,352};
+            *ship = (Point){Q(100),Q(352)};
             d->state = DEMO_PREP_OBJECT_FLY_IN;
         }
         break;
@@ -171,7 +171,7 @@ bool demo_run(Game *g)
     case DEMO_PREP_OBJECT_FLY_IN:
         if (!g->effects.count) {
             if (DB_LANDER + d->count <= DB_SWARMER) {
-                d->target = appear(g, DB_LANDER + d->count, (Point){DEMO_X,240});
+                d->target = appear(g, DB_LANDER + d->count, (Point){DEMO_X,Q(240)});
                 d->state = DEMO_OBJECT_FLY_IN;
             } else {
                 d->state = DEMO_HOLD;
@@ -181,7 +181,7 @@ bool demo_run(Game *g)
         break;
     case DEMO_OBJECT_FLY_IN:
         if (!g->effects.count) {
-            target->y += 3;
+            target->y += Q(3);
             if (shoot(g)) d->state = DEMO_EXPLODE_OBJECT;
         }
         break;

@@ -1,7 +1,7 @@
 #include "sound.h"
 #include "globals.h"
 
-static void send_audio(Sound *s, AudioAction action, SoundId id, unsigned ms, float gain)
+static void send_audio(Sound *s, AudioAction action, SoundId id, unsigned ms, unsigned gain)
 {
     if (s->output.send)
         s->output.send(s->output.context, (AudioCommand){action, id, ms, gain});
@@ -18,7 +18,7 @@ void sound_play(Sound *s, SoundId id)
             send_audio(s, AUDIO_STOP, s->managed, 0, 0);
         s->managed = id;
     }
-    send_audio(s, AUDIO_PLAY, id, id == SND_LASER ? 10 : 0, 1);
+    send_audio(s, AUDIO_PLAY, id, id == SND_LASER ? 10 : 0, 90);
 }
 
 void sound_thrust(Sound *s, bool held)
@@ -30,7 +30,7 @@ void sound_thrust(Sound *s, bool held)
     if (reset) s->seek = true;
     if (!held && !s->running) return;
 
-    float gain = held ? 1.0f : 0.1f;
+    unsigned gain = held ? 90 : 9;
     if (!s->running || reset) {
         send_audio(s, AUDIO_LOOP, SND_THRUST, s->seek ? 50 : 0, gain);
         s->seek = false;
