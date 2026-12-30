@@ -4,3 +4,7 @@
 /defender-OSX/Build/
 /defender-OSX/defender.xcodeproj/project.xcworkspace/
 /defender-OSX/defender.xcodeproj/xcuserdata/
+
+# Generated static Pages site and WebAssembly build output.
+web/_site/
+defender-web/dist/

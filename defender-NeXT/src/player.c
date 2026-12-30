@@ -47,6 +47,11 @@
 #define INPUT_HYPER 64
 #define INPUT_ONE 128
 #define INPUT_TWO 256
+#ifdef __EMSCRIPTEN__
+/* Browser-only direction keys: their action depends on the current facing. */
+#define INPUT_WEB_LEFT 512
+#define INPUT_WEB_RIGHT 1024
+#endif
 
 typedef struct {
     int alive;
@@ -88,6 +93,11 @@ static const PlayerImages *player_images;
 static unsigned int keys;
 static unsigned int held;
 static unsigned int verticalTap;
+#ifdef __EMSCRIPTEN__
+static unsigned int webArrows;
+static unsigned int webArrowsHeld;
+static unsigned int webThrustPrev;
+#endif
 static float ship_x;
 static float ship_y;
 static float face;
@@ -183,6 +193,11 @@ void player_init(const PlayerImages *images)
     player_images = images;
     make_beams();
     keys = 0;
+#ifdef __EMSCRIPTEN__
+    webArrows = 0;
+    webArrowsHeld = 0;
+    webThrustPrev = 0;
+#endif
     sparkSeed = 1;
 }
 
@@ -195,6 +210,10 @@ void player_reset(void)
     sound_stop(SFX_THRUST);
     shot_color = 0;
     held = keys;
+#ifdef __EMSCRIPTEN__
+    webArrowsHeld = webArrows;
+    webThrustPrev = 0;
+#endif
     verticalTap = 0;
     frame = 0;
     world_set_draw_x(0.0);
@@ -212,6 +231,16 @@ void player_key(int down, unsigned short set, unsigned short code, int flags)
 
     (void)set;
     (void)flags;
+#ifdef __EMSCRIPTEN__
+    if (code == 1001 || code == 1002) {
+        bit = code == 1001 ? INPUT_WEB_LEFT : INPUT_WEB_RIGHT;
+        if (down)
+            webArrows |= bit;
+        else
+            webArrows &= ~bit;
+        return;
+    }
+#endif
     bit = 0;
     if (code == 'a' || code == 'A')
         bit = INPUT_UP;
@@ -474,6 +503,10 @@ void player_hold(void)
     frame = (frame + 1) % (PLAYER_FRAMES * SHIP_TICKS);
     if (death && death<=DEATH_FRAMES) death++;
     held=0;
+#ifdef __EMSCRIPTEN__
+    webArrowsHeld = webArrows;
+    webThrustPrev = 0;
+#endif
     clear_lasers();
     world_step();
     wave_hold(ship_x,ship_y,(int)face);
@@ -494,6 +527,10 @@ int player_hyper_step(void)
         begin_death();
         wave_hold(ship_x,ship_y,(int)face);
         held=keys;
+#ifdef __EMSCRIPTEN__
+        webArrowsHeld = webArrows;
+        webThrustPrev = 0;
+#endif
         return 1;
     }
     hyper++;
@@ -505,6 +542,8 @@ int player_hyper_step(void)
 void player_step(void)
 {
     unsigned int edge, vertical;
+    unsigned int webThrust = 0, webFlip = 0;
+    unsigned int thrustWasHeld = held & INPUT_THRUST;
     int thrusting;
     float target;
     float pos_delta;
@@ -512,12 +551,25 @@ void player_step(void)
 
     frame = (frame + 1) % (PLAYER_FRAMES * SHIP_TICKS);
     edge = keys & ~held;
+#ifdef __EMSCRIPTEN__
+    {
+        unsigned int pressed = webArrows & ~webArrowsHeld;
+        if (face > 0.0) {
+            if (webArrows & INPUT_WEB_RIGHT) webThrust = 1;
+            if (pressed & INPUT_WEB_LEFT) webFlip = 1;
+        } else {
+            if (webArrows & INPUT_WEB_LEFT) webThrust = 1;
+            if (pressed & INPUT_WEB_RIGHT) webFlip = 1;
+        }
+        if (webThrustPrev) thrustWasHeld = 1;
+    }
+#endif
     vertical = keys & (INPUT_UP | INPUT_DOWN);
     if (!vertical) vertical = verticalTap;
     verticalTap = 0;
     /* WCPlayer samples thrust before flip, but slides and fires in the
      * new direction immediately. The engine reverses next tick. */
-    target = (keys & INPUT_THRUST) ? SPEED * face : 0.0;
+    target = ((keys & INPUT_THRUST) || webThrust) ? SPEED * face : 0.0;
     thrusting = 0;
 
     world_step();
@@ -527,7 +579,7 @@ void player_step(void)
         /* WCPlayer clears visible enemies before movement. Flight continues. */
         wave_bomb();
     }
-    if (edge & INPUT_FLIP) {
+    if ((edge & INPUT_FLIP) || webFlip) {
         face = -face;
         dest_x = (face > 0.0)
             ? (float)FIELD_WIDTH * SCREEN_POS
@@ -550,11 +602,11 @@ void player_step(void)
     }
     /* WCPlayer starts the engine on first thrust, then keeps it running
      * at a tenth of the flying gain between presses. */
-    if (keys & INPUT_THRUST) {
+    if ((keys & INPUT_THRUST) || webThrust) {
         thrusting = 1;
         sound_gain(SFX_THRUST,PLAYER_GAIN);
         sound_loop(SFX_THRUST);
-    } else if (held & INPUT_THRUST)
+    } else if (thrustWasHeld)
         sound_gain(SFX_THRUST,PLAYER_GAIN*0.1f);
 
     if (hyper) vertical=0;
@@ -583,6 +635,10 @@ void player_step(void)
     if (wave_hit_ship()) begin_death();
     wave_play_sound();
     held = keys;
+#ifdef __EMSCRIPTEN__
+    webArrowsHeld = webArrows;
+    webThrustPrev = webThrust;
+#endif
 }
 
 void player_draw(const WaveImages *images, int terrain)
@@ -597,8 +653,13 @@ void player_draw(const WaveImages *images, int terrain)
         int spread=HYPER_FRAMES-1-hyper;
         if (hyper<=HYPER_FRAMES)
             entry_ship(face<0,spread>0 ? spread : 0,ship_x,ship_y);
-    } else if (alive) draw_ship(held & INPUT_THRUST);
-    else if (death && death<=DEATH_FRAMES) draw_death();
+    } else if (alive) {
+#ifdef __EMSCRIPTEN__
+        draw_ship((held & INPUT_THRUST) || webThrustPrev);
+#else
+        draw_ship(held & INPUT_THRUST);
+#endif
+    } else if (death && death<=DEATH_FRAMES) draw_death();
 }
 
 void player_scan(void)

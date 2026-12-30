@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defender on an Acorn Archimedes &mdash; RISC OS 3.11 in the browser</title>
+<meta name="description" content="Defender-Archie running on an emulated Acorn A3020 under RISC OS 3.11 in Archimedes Live, with the RISC OS archive mounted automatically on HostFS.">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/favicon-180.png">
+<link rel="alternate icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<style>
+  html, body { min-height: 100%; }
+  body { margin: 0; }
+
+  .arc-top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 64px;
+    background: rgba(7, 8, 13, .96);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  .arc-top-inner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    max-width: 1180px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+  .arc-id { min-width: 0; }
+  .arc-id .eyebrow { margin: 0 0 3px; font-size: 10px; }
+  .arc-id strong {
+    display: block;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .arc-machine {
+    margin-left: auto;
+    color: var(--dim);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .arc-top .btn { flex: none; }
+  .arc-top .arc-back { flex: none; }
+
+  .arc-play {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .arc-screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 360px;
+    padding: 44px 20px;
+    background: #0b0c11;
+    border-bottom: 1px solid var(--line);
+  }
+  .arc-launch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 680px;
+    text-align: center;
+  }
+  .arc-launch-title {
+    margin: 0 0 10px;
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .arc-launch-copy {
+    margin: 0 0 20px;
+    color: var(--dim);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .arc-hint {
+    max-width: 1180px;
+    margin: 10px auto 0;
+    padding: 0 20px;
+    color: var(--dim);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .arc-hint strong { color: var(--ink); }
+
+  .arc-about {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 30px 20px 46px;
+    border-top: 1px solid var(--line);
+  }
+  .arc-about h2 { margin: 0 0 12px; }
+  .arc-lead { max-width: 760px; color: var(--dim); line-height: 1.7; }
+  .arc-facts { max-width: 760px; margin: 18px 0 0; }
+  .arc-facts dt { color: var(--ink); font-weight: 600; }
+  .arc-facts dd { margin: 0 0 8px; color: var(--dim); }
+  @media (min-width: 720px) {
+    .arc-facts { display: grid; grid-template-columns: 170px 1fr; gap: 8px 18px; }
+    .arc-facts dd { margin: 0; }
+  }
+  @media (max-width: 650px) {
+    .arc-top { height: 56px; }
+    .arc-machine { display: none; }
+    .arc-hint, .arc-about { padding-left: 16px; padding-right: 16px; }
+    .arc-top-inner { padding: 0 16px; gap: 10px; }
+    .arc-top .btn { font-size: 11px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="arc-top">
+  <div class="arc-top-inner">
+    <a class="btn arc-back" href="../">&larr; All ports</a>
+    <div class="arc-id">
+      <p class="eyebrow">Defender &middot; Acorn Archimedes</p>
+      <strong>RISC&nbsp;OS 3.11 on an A3020</strong>
+    </div>
+    <span class="arc-machine">A3020 &middot; 4&nbsp;MB &middot; auto-boots !Defender</span>
+    <a class="btn primary" id="arc-full-tab" href="https://archi.medes.live/" target="_blank" rel="noopener">Open full tab &nearr;</a>
+  </div>
+</header>
+
+<main class="arc-play">
+  <div class="arc-screen">
+    <div class="arc-launch">
+      <p class="arc-launch-title">Open Archimedes Live in its own tab.</p>
+      <p class="arc-launch-copy">The current Archimedes Live build requires
+        cross-origin isolation (SharedArrayBuffer), which a static GitHub Pages
+        site cannot provide to an embedded iframe. Open it top-level with the
+        Defender HostFS archive and autoboot URL already configured.</p>
+      <a class="btn primary" id="arc-launch" href="https://archi.medes.live/" target="_blank" rel="noopener">&#9654; Open Archimedes Live &nearr;</a>
+    </div>
+  </div>
+  <p class="arc-hint"><strong>Open the emulator, then click it once</strong> to
+    give it focus and allow audio. Archimedes Live loads
+    <code>Defender-HostFS.zip</code> over CORS, unpacks it to HostFS and
+    boots <code>!Defender</code> itself; press <strong>1</strong> or
+    <strong>2</strong> during the introduction to start. Keep the emulator tab
+    open while playing.</p>
+</main>
+
+<section class="arc-about">
+  <h2>Game profile</h2>
+  <p class="arc-lead"><em>Defender</em> is Stefan Wessels&rsquo;s fan homage to
+    Williams Electronics&rsquo; 1980 arcade shooter. This native Archimedes port
+    targets an Acorn A3020/ARM250 with 2 or 4&nbsp;MB of RAM and RISC&nbsp;OS 3.11,
+    and was tested in Arculator 2.2 and on a real A3010.</p>
+  <dl class="arc-facts">
+    <dt>Version</dt><dd>Defender-Archie V1.0.1 release (native ARM build)</dd>
+    <dt>Display</dt><dd>Full-screen RISC OS Mode&nbsp;13 at 256 colours</dd>
+    <dt>Sound</dt><dd>Tony Houghton&rsquo;s bundled THSound module with four native channels; 16 effects at 8&nbsp;kHz, 8-bit mono PCM</dd>
+    <dt>Game modes</dt><dd>One-player or two alternating players; rescue humans, shoot landers before they reach the ground and bring captured humans back to the mountains</dd>
+  </dl>
+  <p class="arc-lead"><strong>Controls:</strong> press <strong>1</strong> or
+    <strong>2</strong> during the introduction to start one-player or two-player
+    play. <strong>A</strong> / <strong>Z</strong> climb and dive (or change an
+    initial), <strong>O</strong> held for thrust, <strong>I</strong> reverses,
+    <strong>Space</strong> fires once per press (or accepts an initial),
+    <strong>P</strong> detonates a smart bomb and <strong>Q</strong> jumps to
+    hyperspace. <strong>Escape</strong> pauses/resumes; <strong>F1</strong> opens
+    keyboard settings and <strong>F12</strong> quits. In settings, use the arrows
+    to choose a slot, press Return and then the new key; F1 and F12 remain
+    available even with every slot empty.</p>
+</section>
+
+<section class="arc-about">
+  <h2>Machine profile</h2>
+  <p class="arc-lead">This page opens Archimedes Live in a top-level tab with
+    a share URL that loads the emulator-ready HostFS archive over CORS, unpacks
+    it into HostFS, and runs <code>filer_run HostFS:$.!Defender</code> from
+    the autoboot <code>!Boot</code> file. No local emulator or manual file drop
+    is needed. The emulator is not embedded because Archimedes Live requires
+    cross-origin isolation and does not send the CORP header needed to load in
+    a COEP iframe.</p>
+  <dl class="arc-facts">
+    <dt>Machine</dt><dd>Acorn A3020, ARM250 @ 12&nbsp;MHz, 4&nbsp;MB RAM</dd>
+    <dt>System</dt><dd>RISC OS 3.11</dd>
+    <dt>Game archive</dt><dd><code>Defender-HostFS.zip</code> from the StewBC/defender V1.0.1 release</dd>
+    <dt>Emulator</dt><dd>Archimedes Live (external, WebAssembly / Arculator)</dd>
+  </dl>
+  <p class="arc-lead">The HostFS archive is used because Archimedes Live unpacks
+    that variant with RISC OS file types intact (<code>!Run,feb</code>,
+    <code>!RunImage,ff8</code>). The plain hardware archive
+    <code>Defender-RISCOS.zip</code> has no comma file-type metadata, so it
+    cannot be turned into a running application by the emulator.</p>
+</section>
+
+<script>
+  (() => {
+    const launch = document.getElementById('arc-launch');
+    const fullTab = document.getElementById('arc-full-tab');
+    if (!launch && !fullTab) return;
+    const zipUrl = new URL('Defender-HostFS.zip', document.baseURI).href;
+    const embedUrl = 'https://archi.medes.live/#disc='
+      + encodeURIComponent(zipUrl)
+      + '&autoboot=' + encodeURIComponent('filer_run HostFS:$.!Defender')
+      + '&preset=a3020';
+    if (launch) launch.href = embedUrl;
+    if (fullTab) fullTab.href = embedUrl;
+  })();
+</script>
+
+</body>
+</html>

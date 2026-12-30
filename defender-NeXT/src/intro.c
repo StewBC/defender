@@ -25,7 +25,11 @@ static const char *lines[LINES]={
     "PRESENTS",
     "THE ORIGINAL GAME IS COPYRIGHT 1980",
     "THIS VERSION IN HOMAGE BY S. WESSELS 2014",
+#ifdef __EMSCRIPTEN__
+    "WEBASSEMBLY VERSION BY S. WESSELS 2026"
+#else
     "NEXTSTEP VERSION BY S. WESSELS 2026"
+#endif
 };
 static const int lineY[LINES]={350,309,106,81,56};
 static int widths[LINES];

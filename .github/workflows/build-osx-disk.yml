@@ -1,0 +1,19 @@
+name: Build OS X disk image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build HFS+ disk image
+        run: sh web/osx/make-dsk.sh
+
+      - name: Upload disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Defender-OSX-dmg
+          path: web/osx/Defender-OSX.dmg

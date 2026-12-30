@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defender — play the 1980 Williams arcade homage in your browser</title>
+<meta name="description" content="Defender, Stefan Wessels's fan homage to Williams's 1980 arcade game, ported to the Apple IIgs, NeXTSTEP 3.3, Classic Macintosh, Acorn Archimedes, Commodore Amiga and macOS. Play a native WebAssembly build in this browser, the Apple IIgs port through a2gsemu, the NeXTSTEP and Classic Macintosh ports in Infinite Mac, the Commodore Amiga port in vAmigaWeb, the Acorn Archimedes port in Archimedes Live, or download the signed macOS apps, the Mac OS X 10.4 PowerPC compatibility disk image and the Acorn Archimedes RISC OS media.">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/favicon-180.png">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <p class="eyebrow">Williams Electronics · 1980 · a fan homage for old and new machines</p>
+    <h1>
+      <img src="assets/defender-logo.png" alt="Defender" width="492" height="93">
+    </h1>
+    <p class="lede">Stefan Wessels&rsquo;s homage to Williams&rsquo;s 1980 arcade classic,
+      rebuilt for the Apple IIgs, NeXTSTEP&nbsp;3.3, Classic Macintosh, Acorn
+      Archimedes, Commodore Amiga and macOS. The Apple IIgs, NeXTSTEP, Classic
+      Macintosh and Commodore Amiga ports run here, in your browser, from real
+      65816, 68k and 68000 builds. The native WebAssembly build of the NeXTSTEP C
+      game runs here too, with no emulator in the middle. The Acorn Archimedes
+      port runs in Archimedes Live, in its own top-level tab, and also ships as
+      downloadable RISC OS media for Arculator or real hardware. The signed Cocoa
+      and SDL3 apps for modern Macs, plus the PowerPC compatibility disk image for
+      Mac OS X 10.4, are available as downloads.</p>
+    <div class="actions">
+      <a class="btn primary" href="wasm/">▶ Play the native WebAssembly port</a>
+    </div>
+  </div>
+  <figure class="hero-art">
+    <img src="assets/defender-titlescreen.png" alt="Defender title screen: Wessels Consulting Ltd. Presents, a red, orange and yellow DEFENDER logo, copyright notices, the WebAssembly version credit and PRESS 1 OR 2 TO PLAY" width="688" height="438">
+    <figcaption>Defender — Wessels Consulting Ltd. presents</figcaption>
+  </figure>
+</header>
+
+<main>
+  <section class="section" id="ports">
+    <div class="section-head">
+      <p class="eyebrow">Play now</p>
+      <h2>Seven ports, one page</h2>
+      <p class="section-note">The native WebAssembly card compiles the portable
+        NeXTSTEP C game with Emscripten and runs it directly in this browser. The
+        Apple IIgs card opens a2gsemu in a new tab with Defender&rsquo;s hosted game
+        URL loaded. The NeXTSTEP card opens embedded Infinite Mac with the game disk
+        already mounted and a one-click launcher. The Classic Macintosh card opens
+        an embedded Infinite Mac page booting System 7.5 with the native 68K port
+        and its disk mounted, and also offers the HFS disk image or MacBinary file
+        for download. The Commodore Amiga card embeds vAmigaWeb with the
+        self-booting <code>Defender-Amiga.adf</code> mounted in DF0 and boots it
+        using vAmigaWeb&rsquo;s free AROS replacement ROM. The Acorn Archimedes card
+        opens Archimedes Live in a new top-level tab with the HostFS archive and
+        <code>!Defender</code> autoboot configured, and also offers the 800K ADFS
+        floppy and HostFS/RISC OS ZIP downloads for Arculator or real hardware. The
+        macOS card downloads the signed Cocoa and SDL3 apps for modern Macs, and the
+        Mac OS X 10.4 card offers the PowerPC compatibility disk image.</p>
+    </div>
+
+    <div class="cards eight">
+      <article class="card">
+        <span class="badge">Native WebAssembly</span>
+        <h3>Defender WebAssembly</h3>
+        <p>The portable C modules of the NeXTSTEP game compiled with Emscripten,
+          with a custom color framebuffer at 768&times;480 using the Apple IIgs
+          16-colour palette and the colored Cocoa/IIgs sprite sheet, plus Web Audio
+          playback of the original captured sound clips. Runs entirely in this
+          browser with no emulator in the middle; keyboard, gamepad and touch
+          controls are supported.</p>
+        <p class="meta">Emscripten · 768×480 · IIgs 16-colour palette · Web Audio</p>
+        <div class="card-actions">
+          <a class="btn primary" href="wasm/">▶ Play WebAssembly</a>
+          <span class="download-spacer" aria-hidden="true"></span>
+          <span class="download-spacer" aria-hidden="true"></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">Apple IIgs</span>
+        <h3>Defender-AppleIIgs</h3>
+        <p>The native 65816 assembly port with 320&times;200 Super Hi-Res graphics in
+          16 colours and Ensoniq sound. The release provides both a bootable
+          10&nbsp;MB GS/OS hard disk and a self-booting 800K floppy image whose quit
+          relaunches Defender. The card downloads the 800K .2mg image, and the
+          online a2gsemu Apple IIgs emulator loads that same image in its GS² core
+          (patched with ADB service-request support).</p>
+        <p class="meta">ROM 01 · 14.3 MHz acceleration · a2gsemu GS² core</p>
+        <div class="card-actions">
+          <a class="btn primary" href="https://a2gsemu-ia.pages.dev/?game=https%3A%2F%2Fgithub.com%2FStewBC%2Fdefender&amp;lang=en&amp;core=gs2" target="_blank" rel="noopener">▶ Open a2gsemu ↗</a>
+          <div class="card-downloads">
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/defender800.2mg">▼ Download 800K .2mg</a>
+            <span class="download-spacer" aria-hidden="true"></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">NeXTSTEP 3.3</span>
+        <h3>Defender-NeXT</h3>
+        <p>A four-shade grayscale 68k port for the NeXTstation. This page embeds
+          Infinite Mac with NeXTSTEP&nbsp;3.3 running on an emulated NeXTstation Turbo
+          Color and mounts the Defender disk at <code>/defender</code>. The page&rsquo;s
+          <strong>Launch Defender</strong> button drives Terminal and starts the game
+          for you.</p>
+        <p class="meta">NeXTSTEP 3.3 · 1120&times;832 · 64 MB RAM · Infinite Mac</p>
+        <div class="card-actions">
+          <a class="btn primary" href="next/">▶ Open the NeXTSTEP port</a>
+          <div class="card-downloads">
+            <a class="btn" href="next/Defender-NeXT.dsk">▼ Download .dsk</a>
+            <span class="download-spacer" aria-hidden="true"></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">Classic Macintosh · 68K</span>
+        <h3>Defender-Mac68K</h3>
+        <p>A native 68K Macintosh port for System 7, derived from the Cocoa and
+          portable C99/SDL3 versions. It renders a 256-colour game with full-color
+          sprites, hue-cycling stars and lettering, and Sound Manager audio. Play it
+          here on an emulated Quadra 650 under System&nbsp;7.5 in Infinite Mac, or
+          download the disk image for a real 68040 Mac with built-in FPU.</p>
+        <p class="meta">Infinite Mac · System 7.5 · 256 colours · 640×400 playfield</p>
+        <div class="card-actions">
+          <a class="btn primary" href="mac68k/">▶ Play Classic Mac 68K port</a>
+          <div class="card-downloads">
+            <a class="btn" href="downloads/Defender-Mac68K.dsk">▼ Download .dsk</a>
+            <a class="btn" href="downloads/Defender-Mac68K.bin">▼ Download .bin</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">Acorn Archimedes</span>
+        <h3>Defender-Archie</h3>
+        <p>The native RISC OS port for the Archimedes A3020, with 256-colour Mode 13
+          graphics, four-channel THSound audio and configurable keyboard controls.
+          Plays here on an emulated A3020 under RISC OS 3.11 in Archimedes Live, with
+          <code>!Defender</code> autobooted from the hosted HostFS archive, or download
+          the 800K ADFS floppy and HostFS/RISC OS packages for Arculator and real
+          hardware.</p>
+        <p class="meta">RISC OS 3.11 · A3020 · Archimedes Live</p>
+        <div class="card-actions">
+          <a class="btn primary" href="__ARCHIE_LAUNCH_HREF__" target="_blank" rel="noopener">▶ Play Archimedes ↗</a>
+          <div class="card-downloads">
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/Defender-Archie.adf">▼ Download .adf</a>
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/Defender-HostFS.zip">▼ Download HostFS .zip</a>
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/Defender-RISCOS.zip">▼ Download RISC OS .zip</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">Commodore Amiga</span>
+        <h3>Defender-Amiga</h3>
+        <p>Native Motorola 68000 assembly for a 1&nbsp;MiB Amiga&nbsp;500, with
+          16-colour OCS graphics at 320&times;200 and four Paula sound channels. Play
+          the self-booting 880&nbsp;K floppy here in vAmigaWeb, which mounts
+          <code>Defender-Amiga.adf</code> in DF0 and uses its free AROS replacement
+          ROM; or download the ADF and the Workbench LhA archive for real hardware
+          and other emulators.</p>
+        <p class="meta">Amiga 500 · 68000 · OCS 16 colours · Paula · vAmigaWeb</p>
+        <div class="card-actions">
+          <a class="btn primary" href="amiga/">▶ Play Commodore Amiga</a>
+          <div class="card-downloads">
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/Defender-Amiga.adf">▼ Download .adf</a>
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/Defender-Amiga.lha">▼ Download Workbench .lha</a>
+            <span class="download-spacer" aria-hidden="true"></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">macOS · Cocoa + SDL3</span>
+        <h3>Defender-OSX</h3>
+        <p>The original Cocoa game, written in Objective-C, and its portable C99/SDL3
+          port. Both signed Universal apps target modern Intel and Apple Silicon Macs;
+          the Cocoa build adds configurable keyboard and joystick controls, full-screen
+          mode and captured sound, while the SDL3 build uses the portable C99 game
+          core.</p>
+        <p class="meta">macOS · Cocoa + SDL3 · Intel / Apple Silicon</p>
+        <div class="card-actions">
+          <div class="card-downloads">
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/defender-1.0.1.dmg">▼ Download Cocoa .dmg</a>
+            <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/Defender-SDL3-1.0.1.dmg">▼ Download SDL3 .dmg</a>
+            <span class="download-spacer" aria-hidden="true"></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="badge">Mac OS X · PowerPC</span>
+        <h3>Mac OS X 10.4 PPC</h3>
+        <p>The PowerPC 32-bit compatibility build for Mac OS X 10.4 Tiger ships as a
+          12&nbsp;MB HFS+ disk image with the original 768&times;480 window, captured
+          sound clips and default keyboard controls. Mount the <code>Defender</code>
+          volume and launch <code>Defender.app</code>.</p>
+        <p class="meta">Mac OS X 10.4 Tiger · PowerPC 32-bit · HFS+ disk image</p>
+        <div class="card-actions">
+          <div class="card-downloads">
+            <a class="btn" href="downloads/Defender-OSX-10.4-PPC.dmg">▼ Download Mac OS X 10.4 PPC</a>
+            <span class="download-spacer" aria-hidden="true"></span>
+            <span class="download-spacer" aria-hidden="true"></span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <p class="eyebrow">Under the hood</p>
+      <h2>What is running</h2>
+    </div>
+    <div class="details">
+      <div>
+        <h3>Native WebAssembly port</h3>
+        <p><code>defender-web/</code> compiles the portable C modules of
+          <code>defender-NeXT/src</code> with Emscripten. Its <code>web_main.c</code>
+          replaces the NeXTSTEP AppKit window and timer with a 768&times;480 color
+          framebuffer presented to a canvas, and <code>web_wave.c</code> is a plain-C
+          translation of the NeXTSTEP wave logic. The regular and enemy sprites are
+          drawn from the colored Cocoa/IIgs sprite sheet, quantized to the Apple IIgs
+          16-colour palette; terrain, scanner art, lettering and effects map their
+          original 2-bit forms through the same palette. All 18 captured
+          <code>.snd</code> clips are reused and preloaded into the Emscripten data
+          file for Web Audio playback. The build scripts fetch Emscripten into an
+          external cache, and the deploy workflow runs
+          <code>bash defender-web/build.sh</code> before assembling the site.</p>
+      </div>
+      <div>
+        <h3>Apple IIgs through a2gsemu</h3>
+        <p><code>defender-AppleIIgs</code> is a native 65816 assembly port using
+          320&times;200 Super Hi-Res graphics in 16 colours and the Ensoniq sound chip.
+          The release includes a bootable 10&nbsp;MB GS/OS hard disk image and a
+          self-booting 800K floppy image whose quit relaunches Defender. The
+          a2gsemu card opens the emulator&rsquo;s GS² core with the Defender game URL
+          passed to it; a2gsemu loads <code>defender800.2mg</code>, the self-booting
+          800K floppy image, from the latest <code>StewBC/defender</code> release,
+          with ROM 01 and 14.3&nbsp;MHz acceleration for 60&nbsp;fps gameplay. The
+          card&rsquo;s download button points at that same release asset. Defender&rsquo;s keyboard takeover
+          issues Apple Desktop Bus ENABLE/DISABLE SRQ ON DEVICE commands; the GS²
+          build hosted by a2gsemu now implements those commands, so the game no
+          longer returns immediately to the GS/OS desktop. It is an external link,
+          not an iframe, so the emulator&rsquo;s own keyboard and audio handling stays
+          intact.</p>
+      </div>
+      <div>
+        <h3>NeXTSTEP 3.3 through Infinite Mac</h3>
+        <p><code>defender-NeXT</code> is the 68k port adapted from the Cocoa game.
+          It runs in a 768&times;480 window using the four shades of gray available on
+          a monochrome NeXTstation, with 18 NeXTSTEP Sound Kit clips loaded from
+          the app&rsquo;s <code>sounds/</code> directory. Infinite Mac boots
+          NeXTSTEP&nbsp;3.3 on an emulated NeXTstation Turbo Color and passes
+          <code>next/Defender-NeXT.dsk</code> as a <code>disk_url</code>. The image
+          carries a NeXT <code>dlV3</code> disk label with the required one&rsquo;s-complement
+          checksum and an auto-mounted 4.3BSD UFS partition, so the disk is available
+          at <code>/defender</code> once the desktop is up. The page watches the screen
+          for the desktop and its <strong>Launch Defender</strong> button opens
+          NextApps and Terminal, then runs
+          <code>/defender/defender.app/defender</code>.</p>
+      </div>
+      <div>
+        <h3>Classic Macintosh 68K</h3>
+        <p><code>defender-Mac68K</code> is a native 68K port for System 7 derived
+          from the Cocoa game and the portable C99/SDL3 core. It uses QuickDraw at
+          256 colours, Sound Manager audio and the full-color sprite sheet, and its
+          larger colour palette and hue-cycling stars and lettering give it the
+          richest color of the builds. Its playfield is rasterized at 320&times;200
+          and presented at double size, 640&times;400, on a 640&times;480 or
+          800&times;600 display; that is lower resolution than the 768&times;480
+          WebAssembly framebuffer. The card's player opens embedded Infinite Mac on
+          an emulated Quadra 650 with System&nbsp;7.5, 16&nbsp;MB RAM and a
+          256-colour 640&times;480 display; it mounts <code>Defender-Mac68K.dsk</code>
+          from raw.githubusercontent.com as a 1.44&nbsp;MB floppy disk; once
+          System&nbsp;7.5 boots, the page drives Infinite Mac's control API to
+          pop open its Defender Finder window automatically. The page supplies the
+          repository slug, ref and disk hash much like the NeXTSTEP player. The
+          downloads are the committed Retro68 outputs under <code>web/mac68k/</code>:
+          mount <code>Defender.dsk</code> and drag <code>Defender</code> to the Mac
+          disk, or decode <code>Defender.bin</code> with a MacBinary utility, then
+          double-click the app and press <strong>1</strong> or <strong>2</strong>.
+          See the
+          <a href="https://github.com/anomixer/defender/blob/master/defender-Mac68K/README.md">Mac 68K readme</a>
+          for controls, keyboard settings and build notes.</p>
+      </div>
+      <div>
+        <h3>Acorn Archimedes</h3>
+        <p><code>defender-Archie</code> is a native RISC OS port for the Archimedes
+          A3020 with 256-colour Mode 13 graphics, four-channel THSound audio and a
+          keyboard settings screen. The <a href="archie/">Archimedes player page</a>
+          opens Archimedes Live in a new top-level tab with the hosted
+          <code>Defender-HostFS.zip</code> archive; Archimedes Live fetches it over
+          CORS, unpacks it onto HostFS and runs <code>filer_run HostFS:$.!Defender</code>
+          through the autoboot command. It needs cross-origin isolation for
+          SharedArrayBuffer, so it opens top-level instead of in an iframe.
+          <code>Defender-HostFS.zip</code> is the emulator-friendly archive with RISC OS
+          file types intact and is also part of the release, along with the complete
+          800K ADFS floppy image <code>Defender-Archie.adf</code> and the native RISC OS
+          archive <code>Defender-RISCOS.zip</code>. The port was tested in Arculator 2.2
+          and on a real A3010; see the
+          <a href="https://github.com/anomixer/defender/blob/master/defender-Archie/README.md">Archimedes readme</a>
+          for controls, build instructions and installation notes.</p>
+      </div>
+      <div>
+        <h3>Commodore Amiga</h3>
+        <p><code>defender-Amiga</code> is a native 68000 assembly port for a PAL
+          or NTSC Amiga&nbsp;500 with OCS graphics: a 320&times;200 playfield in
+          16 colours and four Paula channels playing 8&nbsp;kHz samples. The
+          <a href="amiga/">Amiga player page</a> embeds vAmigaWeb with the hosted,
+          self-booting <code>Defender-Amiga.adf</code> mounted in DF0. vAmigaWeb
+          fetches the mirrored ADF over CORS from raw.githubusercontent.com and
+          uses its free AROS replacement ROM, so the page boots Defender without
+          redistributing Commodores&rsquo; copyrighted Kickstart&nbsp;1.3. The first
+          AROS boot and floppy load can take a minute or two. The release also
+          supplies the 880&nbsp;K ADF and the Workbench LHA archive; see the
+          <a href="https://github.com/anomixer/defender/blob/master/defender-Amiga/README.md">Defender-Amiga readme</a>
+          for real-hardware requirements, controls, keyboard remapping and build
+          notes.</p>
+      </div>
+      <div>
+        <h3>Mac OS X 10.4 compatibility build</h3>
+        <p><code>web/osx/Defender.app</code> is a PowerPC 32-bit compatibility build
+          of the Cocoa source for Mac OS X 10.4 Tiger. The download is a 12&nbsp;MB
+          HFS+ disk image named <code>Defender</code> containing
+          <code>Defender.app</code> plus <code>ReadMe.txt</code>; mount it and launch
+          the app. The compatibility build keeps the 768&times;480 window, the
+          original captured sound clips and the default keyboard controls; the
+          Preferences screen, joystick configuration and full-screen menu belong to
+          the downloadable modern macOS app. The image is rebuilt from the committed
+          <code>Defender.app</code> by <code>sh web/osx/make-dsk.sh</code> on macOS
+          with the <code>build-osx-disk.yml</code> workflow, which uploads the image
+          as an artifact; the committed image is hosted directly by GitHub Pages and
+          its download link carries a content hash for cache-busting.</p>
+      </div>
+      <div>
+        <h3>macOS native app</h3>
+        <p><code>defender-OSX</code> is the original Cocoa homage, written in
+          Objective-C. It draws with <code>NSImage</code> at 30&nbsp;fps, plays the
+          captured arcade sounds through <code>NSSound</code>, runs in full-screen
+          mode, and lets keyboard and joystick controls be configured in Preferences.
+          The release supplies a signed and notarized Universal app for Intel and
+          Apple Silicon. On modern macOS, allow <code>defender.app</code> in
+          <strong>System Settings → Privacy &amp; Security → Input Monitoring</strong>
+          so the keyboard works.</p>
+      </div>
+      <div>
+        <h3>Build and deploy</h3>
+        <p>GitHub Actions builds the native WebAssembly player and assembles this
+          static site on every push to <code>master</code>: it runs
+          <code>bash defender-web/build.sh</code>, then
+          <code>node web/build-site.mjs</code> copies the landing page, stylesheet,
+          service worker, NeXTSTEP player, Classic Macintosh 68K player, Commodore
+          Amiga player and WebAssembly player, stamps the deployed repository slug and
+          ref into the NeXTSTEP, Mac 68K and Amiga pages, copies the Mac OS X 10.4
+          disk image and the Classic Macintosh 68K disk image and MacBinary files into
+          <code>downloads/</code>, and hashes the disk images, MacBinary files,
+          player pages, mirrored ADF and WebAssembly player for cache-busting. The disk images and MacBinary
+          files are committed, so the rest of CI needs no native game toolchain; the
+          Emscripten SDK is fetched by the build script and cached between runs. The
+          NeXTSTEP image can be rebuilt locally from the release archive with
+          <code>python web/next/make-dsk.py</code> after installing NetBSD/MirBSD
+          <code>makefs</code> (Ubuntu/Debian: <code>apt install makefs</code>). The
+          Mac OS X image is built from the committed PowerPC <code>Defender.app</code>
+          by <code>sh web/osx/make-dsk.sh</code> on macOS, then committed for the
+          download. The Classic Macintosh 68K files are built from
+          <code>defender-Mac68K/</code> with Retro68, Universal Interfaces, Python 3
+          and FFmpeg, then committed under <code>web/mac68k/</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <p class="eyebrow">Source</p>
+      <h2>The whole thing is in the repository</h2>
+    </div>
+    <p class="source-links">
+      <a href="https://github.com/anomixer/defender">github.com/anomixer/defender ↗</a>
+      <span>·</span>
+      <a href="https://github.com/StewBC/defender/releases/latest">releases ↗</a>
+      <span>·</span>
+      <a href="https://github.com/anomixer/defender#readme">README ↗</a>
+    </p>
+  </section>
+</main>
+
+<footer>
+  <p>Defender is Williams Electronics&rsquo; 1980 arcade game. This is a fan homage;
+    the original remains the property of its rights holders.</p>
+  <p>Site built from <a href="https://github.com/anomixer/defender">anomixer/defender</a>.
+    The emulator builds keep their own licences.</p>
+</footer>
+
+</body>
+</html>

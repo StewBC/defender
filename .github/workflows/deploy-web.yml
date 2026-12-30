@@ -1,0 +1,69 @@
+name: Deploy browser players
+
+# Rebuilds the native WebAssembly player from source with Emscripten, then
+# assembles the static Defender site and publishes web/_site to GitHub Pages.
+# The NeXTSTEP and Mac OS X disk images are committed, so only the WASM build
+# needs a toolchain; defender-web/build.sh fetches it into an external cache.
+#
+# The repository must have Pages enabled with "GitHub Actions" as the source
+# (Settings -> Pages). A fork needs this one-time setting; GITHUB_TOKEN cannot
+# enable Pages by itself, so the workflow does not try to do that for you.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build WASM + static site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cache self-fetched Emscripten toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/defender-toolchain
+          key: defender-toolchain-${{ runner.os }}-emsdk-7.0.0
+
+      - name: Build native WebAssembly port
+        run: bash defender-web/build.sh
+
+      - name: Assemble the site
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: node web/build-site.mjs
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/_site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

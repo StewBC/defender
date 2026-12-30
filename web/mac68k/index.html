@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en" data-defender-repo="anomixer/defender" data-defender-ref="master" data-defender-disk-version="__MAC68K_DISK_VERSION__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defender on a 68K Macintosh &mdash; System 7.5 in the browser</title>
+<meta name="description" content="Defender-Mac68K running under System 7.5 in Infinite Mac, with the Defender 1.44 MB floppy disk image auto-mounted and its Finder window opened on an emulated Macintosh Quadra 650.">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/favicon-180.png">
+<link rel="alternate icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<style>
+  html, body { min-height: 100%; }
+  body { margin: 0; }
+
+  .mac-top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 64px;
+    background: rgba(7, 8, 13, .96);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  .mac-top-inner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    max-width: 1180px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+  .mac-id { min-width: 0; }
+  .mac-id .eyebrow { margin: 0 0 3px; font-size: 10px; }
+  .mac-id strong {
+    display: block;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mac-machine {
+    margin-left: auto;
+    color: var(--dim);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .mac-top .btn { flex: none; }
+  .mac-top .mac-back { flex: none; }
+
+  .mac-play {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mac-screen {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 64px);
+    min-height: 0;
+    background: #000;
+    overflow: hidden;
+  }
+  @supports (height: 100dvh) {
+    .mac-screen { height: calc(100dvh - 64px); }
+  }
+  /* Infinite Mac's embedded screen is a 640x480 Macintosh display.  Keep that
+     as the base size and scale it as one piece, so the whole desktop fits the
+     viewport instead of being cropped by a fixed-height frame. */
+  .mac-zoom {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 640px;
+    height: 480px;
+    transform-origin: top left;
+  }
+  .mac-zoom iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .mac-hint {
+    max-width: 1180px;
+    margin: 10px auto 0;
+    padding: 0 20px;
+    color: var(--dim);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .mac-hint strong { color: var(--ink); }
+
+  .mac-about {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 30px 20px 46px;
+    border-top: 1px solid var(--line);
+  }
+  .mac-about h2 { margin: 0 0 12px; }
+  .mac-lead { max-width: 760px; color: var(--dim); line-height: 1.7; }
+  .mac-facts { max-width: 760px; margin: 18px 0 0; }
+  .mac-facts dt { color: var(--ink); font-weight: 600; }
+  .mac-facts dd { margin: 0 0 8px; color: var(--dim); }
+  @media (min-width: 720px) {
+    .mac-facts { display: grid; grid-template-columns: 150px 1fr; gap: 8px 18px; }
+    .mac-facts dd { margin: 0; }
+  }
+  @media (max-width: 650px) {
+    .mac-top { height: 56px; }
+    .mac-screen { height: calc(100vh - 56px); }
+    @supports (height: 100dvh) {
+      .mac-screen { height: calc(100dvh - 56px); }
+    }
+    .mac-machine { display: none; }
+    .mac-hint, .mac-about { padding-left: 16px; padding-right: 16px; }
+    .mac-top-inner { padding: 0 16px; gap: 10px; }
+    .mac-top .btn { font-size: 11px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="mac-top">
+  <div class="mac-top-inner">
+    <a class="btn mac-back" href="../">&larr; All ports</a>
+    <div class="mac-id">
+      <p class="eyebrow">Defender &middot; Macintosh 68K</p>
+      <strong>System&nbsp;7.5 on a Quadra 650</strong>
+    </div>
+    <span class="mac-machine">Quadra 650 &middot; 16&nbsp;MB &middot; Defender mounted</span>
+    <a class="btn primary" id="mac-full-tab" href="https://infinitemac.org/" target="_blank" rel="noopener">Open full tab &nearr;</a>
+  </div>
+</header>
+
+<main class="mac-play">
+  <div class="mac-screen">
+    <div class="mac-zoom">
+      <iframe
+        id="mac-frame"
+        title="Defender running on an emulated 68K Macintosh under System 7.5"
+        allow="cross-origin-isolated"
+        allowfullscreen></iframe>
+    </div>
+  </div>
+  <p class="mac-hint"><strong>The Mac is already booting.</strong> Wait for the
+    System&nbsp;7.5 desktop; the page then opens the <strong>Defender</strong>
+    floppy window automatically, so just double-click <strong>Defender</strong>
+    inside it. Click the screen once to give the
+    emulator focus and enable audio, then press <strong>1</strong> or
+    <strong>2</strong> during the opening sequence to play. If the picture is cut
+    off in a narrow window, use <strong>Open full tab</strong>.</p>
+</main>
+
+<section class="mac-about">
+  <h2>Game profile</h2>
+  <p class="mac-lead"><em>Defender</em> is Stefan Wessels&rsquo;s fan homage to
+    Williams Electronics&rsquo; 1980 arcade game. This native 68K Macintosh port
+    derives from the Cocoa game and the portable C99/SDL3 version, and draws a
+    full-color 256-colour QuickDraw playfield with Sound Manager audio.</p>
+  <dl class="mac-facts">
+    <dt>Version</dt><dd>Defender-Mac68K built for a 68040 with built-in FPU and System&nbsp;7</dd>
+    <dt>Display</dt><dd>320&times;200 raster presented at 2&times; (640&times;400) by default; <code>-</code> / <code>=</code> switch to 1&times; / 2&times;; 256-colour QuickDraw</dd>
+    <dt>Sound</dt><dd>Mac Sound Manager clips from the original captures</dd>
+    <dt>Memory</dt><dd>About 4&nbsp;MiB for the game; the emulated Quadra has 16&nbsp;MB</dd>
+  </dl>
+  <p class="mac-lead"><strong>Controls:</strong> press <strong>1</strong> or
+    <strong>2</strong> during the opening sequence for one or two players.
+    <strong>A</strong>/<strong>Z</strong> climb and dive, hold <strong>O</strong> to
+    thrust, <strong>I</strong> reverses direction, <strong>Space</strong> fires
+    and confirms a high-score initial, <strong>P</strong> detonates a smart bomb
+    and <strong>Q</strong> jumps through hyperspace. <strong>Escape</strong> pauses
+    or resumes, <strong>F1</strong> opens keyboard settings,
+    <strong>-</strong>/<strong>=</strong> select 1&times;/2&times; and
+    <strong>Command-Q</strong> quits. For high scores use <strong>A</strong> and
+    <strong>Z</strong> to choose letters and <strong>Space</strong> to confirm.</p>
+</section>
+
+<section class="mac-about">
+  <h2>Machine profile</h2>
+  <p class="mac-lead">Infinite Mac boots System&nbsp;7.5 on an emulated Quadra
+    650 and mounts the hosted <code>Defender-Mac68K.dsk</code> as a 1.44&nbsp;MB
+    floppy disk. Once the desktop is up, this page drives the emulator's
+    control interface to open the Defender disk window automatically, so its
+    icon does not have to be dug out from under the desktop's Sticky Notes. No
+    download and no local emulator install is required; the first boot takes a
+    while while the runtime and disk chunks download.</p>
+  <dl class="mac-facts">
+    <dt>Machine</dt><dd>Macintosh Quadra 650 (Basilisk II), 68040 with FPU</dd>
+    <dt>System</dt><dd>System 7.5, 640&times;480, 16&nbsp;MB RAM, 256 colours</dd>
+    <dt>Game disk</dt><dd><code>Defender-Mac68K.dsk</code>, a 1.44&nbsp;MB HFS floppy disk image containing <code>Defender</code></dd>
+    <dt>Emulator</dt><dd>Infinite Mac (external, WebAssembly)</dd>
+  </dl>
+  <p class="mac-lead">The emulator is <a href="https://infinitemac.org/">Infinite
+    Mac</a>; this page only supplies the HFS floppy image and URL parameters. The
+    disk is fetched from raw.githubusercontent.com for the same repository because
+    Infinite Mac needs a HEAD with <code>Content-Length</code> plus byte-range
+    GETs. The build stamps the repository slug and ref so a fork fetches its own
+    copy. Downloads for real 68040 Macs running System&nbsp;7 are available on the
+    <a href="../">landing page</a>.</p>
+</section>
+
+<script>
+  (() => {
+    const frame = document.getElementById('mac-frame');
+    const fullTab = document.getElementById('mac-full-tab');
+    if (frame) {
+      const repo = document.documentElement.dataset.defenderRepo || 'anomixer/defender';
+      const ref = document.documentElement.dataset.defenderRef || 'master';
+      const version = document.documentElement.dataset.defenderDiskVersion || 'local';
+      const diskUrl = `https://raw.githubusercontent.com/${repo}/${ref}/web/mac68k/Defender-Mac68K.dsk?v=${version}`;
+      const embedUrl = 'https://infinitemac.org/embed?disk=System%207.5'
+        + '&disk_url=' + encodeURIComponent(diskUrl)
+        + '&ram=16M&screen_scale=1&screen_update_messages=true&screen_update_interval=500';
+      const startEmbed = () => {
+        frame.src = embedUrl;
+      };
+      let autoOpenScheduled = false;
+
+      // The desktop only settles several seconds after the runtime loads
+      // (the boot screen can be black for 20s or more).  Detect the System 7
+      // menu bar from Infinite Mac's screen messages instead of guessing a
+      // fixed delay.
+      const screenIsDesktop = screen => {
+        if (!screen || !screen.width || !screen.height) return false;
+        const w = screen.width, h = screen.height;
+        if (w < 600 || h < 400) return false;
+        const data = screen.data instanceof ArrayBuffer
+          ? new Uint8ClampedArray(screen.data) : screen.data;
+        let white = 0, n = 0;
+        for (let y = 0; y < Math.min(20, h); y += 2) {
+          for (let x = 0; x < w; x += 8) {
+            const i = (y * w + x) * 4;
+            n++;
+            if (data[i] > 220 && data[i + 1] > 220 && data[i + 2] > 220) white++;
+          }
+        }
+        return n > 0 && white / n > 0.5;
+      };
+
+      // Once the runtime is loaded, wait for System 7.5 to reach the desktop,
+      // then drive Infinite Mac's postMessage control API to select the
+      // Defender desktop icon (type-selection after Select All) and open its
+      // Finder window.  This matches the TimePilot Mac player's auto-open
+      // behaviour without making the player dig the icon out of Stickies.
+      const openDefenderWindow = async () => {
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const send = event => frame.contentWindow?.postMessage(event, '*');
+        const click = async (x, y) => {
+          send({type: 'emulator_mouse_move', x, y, deltaX: 0, deltaY: 0});
+          await sleep(100);
+          send({type: 'emulator_mouse_down', button: 0});
+          await sleep(100);
+          send({type: 'emulator_mouse_up', button: 0});
+          await sleep(300);
+        };
+        const combo = async (code, modifier) => {
+          send({type: 'emulator_key_down', code: modifier});
+          await sleep(100);
+          send({type: 'emulator_key_down', code});
+          await sleep(100);
+          send({type: 'emulator_key_up', code});
+          await sleep(100);
+          send({type: 'emulator_key_up', code: modifier});
+          await sleep(500);
+        };
+        const typeKey = async code => {
+          send({type: 'emulator_key_down', code});
+          await sleep(50);
+          send({type: 'emulator_key_up', code});
+          await sleep(100);
+        };
+
+        await click(30, 200);
+        await combo('KeyA', 'MetaLeft');
+        for (const code of ['KeyD', 'KeyE', 'KeyF', 'KeyE',
+                            'KeyN', 'KeyD', 'KeyE', 'KeyR']) {
+          await typeKey(code);
+        }
+        await combo('KeyO', 'MetaLeft');
+      };
+
+      window.addEventListener('message', event => {
+        if (event.source !== frame.contentWindow) return;
+        if (event.data?.type === 'emulator_loaded' && !autoOpenScheduled) {
+          // Fallback for a browser that does not deliver screen messages.
+          setTimeout(() => {
+            if (!autoOpenScheduled) {
+              autoOpenScheduled = true;
+              openDefenderWindow();
+            }
+          }, 60000);
+        }
+        if (event.data?.type === 'emulator_screen' && !autoOpenScheduled &&
+            screenIsDesktop(event.data)) {
+          autoOpenScheduled = true;
+          setTimeout(openDefenderWindow, 3000);
+        }
+      });
+      if (fullTab) fullTab.href = embedUrl;
+
+      // GitHub Pages cannot send COOP/COEP headers. A service worker adds them
+      // for the /mac68k/ navigation so the Infinite Mac iframe gets
+      // SharedArrayBuffer and its shared-memory input path instead of fallback
+      // mode. Reload once after the worker is ready; sessionStorage prevents a
+      // loop if this browser does not honour service-worker response headers.
+      const isolationAttemptKey = 'defender-mac68k-isolation-attempt';
+      let isolationAttemptAllowed = false;
+      try {
+        if (!sessionStorage.getItem(isolationAttemptKey)) {
+          sessionStorage.setItem(isolationAttemptKey, '1');
+          isolationAttemptAllowed = true;
+        }
+      } catch {}
+      if (!window.crossOriginIsolated && isolationAttemptAllowed
+          && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('../sw.js')
+          .then(() => navigator.serviceWorker.ready)
+          .then(() => window.location.reload())
+          .catch(error => {
+            try { sessionStorage.removeItem(isolationAttemptKey); } catch {}
+            console.warn('Mac 68K isolation service worker failed; using fallback mode.', error);
+            startEmbed();
+          });
+      } else {
+        startEmbed();
+      }
+    }
+
+    const stage = document.querySelector('.mac-screen');
+    const zoom = document.querySelector('.mac-zoom');
+    if (!stage || !zoom) return;
+    const BASE_W = 640;
+    const BASE_H = 480;
+    const fit = () => {
+      const rect = stage.getBoundingClientRect();
+      const scale = Math.min(rect.width / BASE_W, rect.height / BASE_H);
+      const x = (rect.width - BASE_W * scale) / 2;
+      const y = (rect.height - BASE_H * scale) / 2;
+      zoom.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    };
+    fit();
+    addEventListener('resize', fit, { passive: true });
+    addEventListener('orientationchange', fit, { passive: true });
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+
+</body>
+</html>

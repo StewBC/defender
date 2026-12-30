@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" data-defender-repo="anomixer/defender" data-defender-ref="master">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defender on a Commodore Amiga 500 &mdash; vAmigaWeb in the browser</title>
+<meta name="description" content="Defender-Amiga running on an emulated Amiga 500 in vAmigaWeb, with the self-booting Defender-Amiga.adf floppy mounted in DF0 and the free AROS replacement ROM.">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/favicon-180.png">
+<link rel="alternate icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<style>
+  html, body { min-height: 100%; }
+  body { margin: 0; }
+
+  .amiga-top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 64px;
+    background: rgba(7, 8, 13, .96);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  .amiga-top-inner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    max-width: 1180px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+  .amiga-id { min-width: 0; }
+  .amiga-id .eyebrow { margin: 0 0 3px; font-size: 10px; }
+  .amiga-id strong {
+    display: block;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .amiga-machine {
+    margin-left: auto;
+    color: var(--dim);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .amiga-top .btn { flex: none; }
+  .amiga-top .amiga-back { flex: none; }
+
+  .amiga-play {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .amiga-screen {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 64px);
+    min-height: 0;
+    background: #000;
+    overflow: hidden;
+  }
+  @supports (height: 100dvh) {
+    .amiga-screen { height: calc(100dvh - 64px); }
+  }
+  .amiga-zoom {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1120px;
+    height: 742px;
+    transform-origin: top left;
+  }
+  .amiga-zoom iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #000;
+  }
+  .amiga-hint {
+    max-width: 1180px;
+    margin: 10px auto 0;
+    padding: 0 20px;
+    color: var(--dim);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .amiga-hint strong { color: var(--ink); }
+
+  .amiga-about {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 30px 20px 46px;
+    border-top: 1px solid var(--line);
+  }
+  .amiga-about h2 { margin: 0 0 12px; }
+  .amiga-lead { max-width: 760px; color: var(--dim); line-height: 1.7; }
+  .amiga-facts { max-width: 760px; margin: 18px 0 0; }
+  .amiga-facts dt { color: var(--ink); font-weight: 600; }
+  .amiga-facts dd { margin: 0 0 8px; color: var(--dim); }
+  @media (min-width: 720px) {
+    .amiga-facts { display: grid; grid-template-columns: 170px 1fr; gap: 8px 18px; }
+    .amiga-facts dd { margin: 0; }
+  }
+  @media (max-width: 650px) {
+    .amiga-top { height: 56px; }
+    .amiga-screen { height: calc(100vh - 56px); }
+    @supports (height: 100dvh) {
+      .amiga-screen { height: calc(100dvh - 56px); }
+    }
+    .amiga-machine { display: none; }
+    .amiga-hint, .amiga-about { padding-left: 16px; padding-right: 16px; }
+    .amiga-top-inner { padding: 0 16px; gap: 10px; }
+    .amiga-top .btn { font-size: 11px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="amiga-top">
+  <div class="amiga-top-inner">
+    <a class="btn amiga-back" href="../">&larr; All ports</a>
+    <div class="amiga-id">
+      <p class="eyebrow">Defender &middot; Commodore Amiga</p>
+      <strong>Amiga&nbsp;500 in vAmigaWeb</strong>
+    </div>
+    <span class="amiga-machine">68000 &middot; Amiga 500 &middot; AROS + Defender floppy</span>
+    <a class="btn primary" id="amiga-full-tab" href="https://vamigaweb.github.io/" target="_blank" rel="noopener">Open full tab &nearr;</a>
+  </div>
+</header>
+
+<main class="amiga-play">
+  <div class="amiga-screen">
+    <div class="amiga-zoom">
+      <iframe
+        id="amiga-frame"
+        title="Defender running on an emulated Commodore Amiga 500 in vAmigaWeb"
+        allow="autoplay; fullscreen; gamepad"
+        allowfullscreen></iframe>
+    </div>
+  </div>
+  <p class="amiga-hint" id="amiga-status"><strong>Starting vAmigaWeb and mounting
+    Defender-Amiga.adf&hellip;</strong> The emulator fetches the 880K floppy and
+    vAmigaWeb&rsquo;s free AROS replacement ROM, then boots the Amiga. The first
+    boot can take a minute or two. Click the emulator screen once to give it
+    focus and let the browser start audio; press <strong>1</strong> or
+    <strong>2</strong> when Defender&rsquo;s introduction prompts you.</p>
+</main>
+
+<section class="amiga-about">
+  <h2>Game profile</h2>
+  <p class="amiga-lead"><em>Defender</em> is Stefan Wessels&rsquo;s fan homage to
+    Williams Electronics&rsquo; 1980 arcade shooter. This native Amiga port is a
+    Motorola 68000 assembly conversion for a PAL or NTSC Amiga 500 with OCS
+    graphics: a 320&nbsp;&times;&nbsp;200 playfield in 16 colours with four Paula
+    channels playing 8&nbsp;kHz samples.</p>
+  <dl class="amiga-facts">
+    <dt>Version</dt><dd>Defender-Amiga V1.0.1 release (native 68000 build)</dd>
+    <dt>Display</dt><dd>320&times;200 OCS graphics, 16 colours</dd>
+    <dt>Sound</dt><dd>Four Paula channels, 8&nbsp;kHz samples</dd>
+    <dt>Game modes</dt><dd>One-player or two alternating players; defend the humans against landers, mutants, bombers, pods, swarmers and baiters, using smart bombs and hyperspace</dd>
+  </dl>
+  <p class="amiga-lead"><strong>Controls:</strong> press <strong>1</strong> or
+    <strong>2</strong> during the introduction to start one-player or two-player
+    play. <strong>A</strong> / <strong>Z</strong> or <strong>&uarr;</strong> /
+    <strong>&darr;</strong> climb and dive, <strong>O</strong> thrusts,
+    <strong>I</strong> reverses, <strong>Space</strong> fires once per press,
+    <strong>P</strong> detonates a smart bomb and <strong>Q</strong> jumps into
+    hyperspace. <strong>Esc</strong> pauses or resumes, <strong>F1</strong> opens
+    keyboard settings and <strong>F10</strong> quits and saves. Connect a joystick
+    or CD32 pad to port&nbsp;2 for stick control; on a one-button joystick the
+    button starts and fires, while left/right turns and thrusts.</p>
+</section>
+
+<section class="amiga-about">
+  <h2>Machine profile</h2>
+  <p class="amiga-lead">This page embeds <a href="https://vamigaweb.github.io/">vAmigaWeb</a>,
+    the WebAssembly build of the cycle-exact vAmiga emulator, with the hosted
+    <code>Defender-Amiga.adf</code> as a URL-mounted floppy image. vAmigaWeb
+    fetches the ADF over CORS, inserts it into DF0 and resets the Amiga. Because
+    the browser page cannot redistribute Commodore&rsquo;s copyrighted Kickstart
+    ROM, it uses vAmigaWeb&rsquo;s free AROS replacement ROM; the real-hardware
+    release image expects Kickstart&nbsp;1.3 and a 512&nbsp;KiB Chip RAM plus
+    512&nbsp;KiB trapdoor RAM Amiga&nbsp;500. The first AROS boot and floppy load
+    can take a minute or two; the same emulator can run in a full tab if you
+    prefer.</p>
+  <dl class="amiga-facts">
+    <dt>Machine</dt><dd>Commodore Amiga 500, Motorola 68000 @ 7&nbsp;MHz, OCS</dd>
+    <dt>Memory</dt><dd>1&nbsp;MB target on a real Amiga&nbsp;500 (512&nbsp;KiB Chip RAM plus 512&nbsp;KiB trapdoor RAM); vAmigaWeb&rsquo;s Amiga&nbsp;500 configuration runs the release</dd>
+    <dt>System</dt><dd>Free AROS replacement ROM in vAmigaWeb; retail Kickstart 1.3 is not redistributed</dd>
+    <dt>Game disk</dt><dd><code>Defender-Amiga.adf</code>, self-booting 880&nbsp;K floppy, mirrored from the Defender V1.0.1 release</dd>
+    <dt>Emulator</dt><dd>vAmigaWeb (external, WebAssembly, vAmiga core)</dd>
+  </dl>
+  <p class="amiga-lead">The ADF is mirrored under <code>web/amiga/</code> because
+    vAmigaWeb fetches it through the browser&rsquo;s CORS path; the release asset
+    URL redirects to storage without that header. The same release also provides
+    <code>Defender-Amiga.lha</code> for extracting into a Workbench drawer.
+    See the <a href="https://github.com/anomixer/defender/blob/master/defender-Amiga/README.md">Defender-Amiga readme</a>
+    for hardware requirements, controls, keyboard remapping and build notes.</p>
+</section>
+
+<script>
+  (() => {
+    const frame = document.getElementById('amiga-frame');
+    const fullTab = document.getElementById('amiga-full-tab');
+    const status = document.getElementById('amiga-status');
+    if (!frame) return;
+
+    const repo = document.documentElement.dataset.defenderRepo || 'anomixer/defender';
+    const ref = document.documentElement.dataset.defenderRef || 'master';
+    const adfUrl = `https://raw.githubusercontent.com/${repo}/${ref}/web/amiga/Defender-Amiga.adf`;
+    const config = encodeURIComponent(JSON.stringify({
+      url: adfUrl,
+      AROS: true,
+      dialog_on_missing_roms: false,
+      dialog_on_disk: false,
+      port2: true,
+      wide: true,
+    }));
+    const embedUrl = `https://vamigaweb.github.io/#${config}`;
+
+    frame.src = embedUrl;
+    if (fullTab) fullTab.href = embedUrl;
+    if (status) {
+      frame.addEventListener('load', () => {
+        status.innerHTML = '<strong>vAmigaWeb is loaded.</strong> It is now '
+          + 'booting the free AROS ROM and Defender-Amiga.adf; the Defender title '
+          + 'can take a minute or two to appear. Click the emulator screen once to '
+          + 'focus it and let the browser start audio, then press <strong>1</strong> '
+          + 'or <strong>2</strong> during the introduction.';
+      });
+    }
+
+    const stage = document.querySelector('.amiga-screen');
+    const zoom = document.querySelector('.amiga-zoom');
+    if (!stage || !zoom) return;
+    const BASE_W = 1120;
+    const BASE_H = 742;
+    const fit = () => {
+      const rect = stage.getBoundingClientRect();
+      const scale = Math.min(rect.width / BASE_W, rect.height / BASE_H);
+      const x = (rect.width - BASE_W * scale) / 2;
+      const y = (rect.height - BASE_H * scale) / 2;
+      zoom.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    };
+    fit();
+    addEventListener('resize', fit, { passive: true });
+    addEventListener('orientationchange', fit, { passive: true });
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(stage);
+  })();
+</script>
+
+</body>
+</html>
