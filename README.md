@@ -4,6 +4,10 @@ I wrote this homage to Williams' 1980 arcade game *Defender* for OS X (now macOS
 
 [Download the latest release](https://github.com/StewBC/defender/releases/latest) for all seven platforms.
 
+## Browser players
+
+Play most of the versions below in your [browser](https://anomixer.github.io/defender/) now.
+
 ## Versions
 
 | Platform | Project and documentation | Downloads |
@@ -17,10 +21,6 @@ I wrote this homage to Williams' 1980 arcade game *Defender* for OS X (now macOS
 | [Commodore Amiga](defender-Amiga/) | 68000 assembly for the 1 MiB Amiga 500 with 16-colour OCS graphics and four-channel Paula sound. [Installation and controls](defender-Amiga/README.md) | Boot the 880K floppy `Defender-Amiga.adf` or extract `Defender-Amiga.lha` into its own Workbench drawer and double-click the ship icon. |
 
 Both macOS downloads are signed and notarized. For keyboard input in the original Cocoa game, enable `defender.app` in **System Settings → Privacy & Security → Input Monitoring**.
-
-## Browser players
-
-Play most of these versions in your [browser](https://anomixer.github.io/defender/) now.
 
 ## Default controls
 
