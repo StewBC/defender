@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Defender on a 68K Macintosh &mdash; System 7.5 in the browser</title>
-<meta name="description" content="Defender-Mac68K running under System 7.5 in Infinite Mac, with the Defender 1.44 MB floppy disk image auto-mounted and its Finder window opened on an emulated Macintosh Quadra 650.">
+<meta name="description" content="Defender-Mac68K V1.1.0 running under System 7.5 in Infinite Mac, with the Defender 1.44 MB HFS floppy image auto-mounted and its Finder window opened on an emulated Macintosh Quadra 650.">
 <link rel="icon" type="image/png" href="../assets/favicon.png">
 <link rel="apple-touch-icon" href="../assets/favicon-180.png">
 <link rel="alternate icon" href="../favicon.ico">
@@ -154,7 +154,12 @@
     floppy window automatically, so just double-click <strong>Defender</strong>
     inside it. Click the screen once to give the
     emulator focus and enable audio, then press <strong>1</strong> or
-    <strong>2</strong> during the opening sequence to play. If the picture is cut
+    <strong>2</strong> during the opening sequence to play.
+    Version 1.1.0 runs on the 68040 emulated here without an FPU and goes
+    straight to the intro; on a 68030 it first shows a sound tip, where
+    <strong>Command-S</strong> starts muted or another key starts with sound.
+    <strong>Command-S</strong> toggles sound during play, and
+    <strong>Command-F</strong> toggles the performance meter. If the picture is cut
     off in a narrow window, use <strong>Open full tab</strong>.</p>
 </main>
 
@@ -163,12 +168,16 @@
   <p class="mac-lead"><em>Defender</em> is Stefan Wessels&rsquo;s fan homage to
     Williams Electronics&rsquo; 1980 arcade game. This native 68K Macintosh port
     derives from the Cocoa game and the portable C99/SDL3 version, and draws a
-    full-color 256-colour QuickDraw playfield with Sound Manager audio.</p>
+    full-color 256-colour QuickDraw playfield with Sound Manager audio. Version
+    1.1.0 is one integer-only 68030 executable that runs on 68030, 68LC040 and
+    68040 Macs with or without an FPU. It does less drawing during heavy combat,
+    explosions and the Hall of Fame while keeping the 30 Hz simulation and the
+    default 2&times; display.</p>
   <dl class="mac-facts">
-    <dt>Version</dt><dd>Defender-Mac68K built for a 68040 with built-in FPU and System&nbsp;7</dd>
+    <dt>Version</dt><dd>Defender 1.1.0 for the 68K Macintosh (single 68030 integer executable; no FPU required)</dd>
     <dt>Display</dt><dd>320&times;200 raster presented at 2&times; (640&times;400) by default; <code>-</code> / <code>=</code> switch to 1&times; / 2&times;; 256-colour QuickDraw</dd>
-    <dt>Sound</dt><dd>Mac Sound Manager clips from the original captures</dd>
-    <dt>Memory</dt><dd>About 4&nbsp;MiB for the game; the emulated Quadra has 16&nbsp;MB</dd>
+    <dt>Sound</dt><dd>Mac Sound Manager clips from the original captures; <strong>Command-S</strong> mutes or restores sound for the session</dd>
+    <dt>Memory</dt><dd>4&nbsp;MiB application partition required; the emulated Quadra has 16&nbsp;MB</dd>
   </dl>
   <p class="mac-lead"><strong>Controls:</strong> press <strong>1</strong> or
     <strong>2</strong> during the opening sequence for one or two players.
@@ -177,33 +186,37 @@
     and confirms a high-score initial, <strong>P</strong> detonates a smart bomb
     and <strong>Q</strong> jumps through hyperspace. <strong>Escape</strong> pauses
     or resumes, <strong>F1</strong> opens keyboard settings,
-    <strong>-</strong>/<strong>=</strong> select 1&times;/2&times; and
-    <strong>Command-Q</strong> quits. For high scores use <strong>A</strong> and
-    <strong>Z</strong> to choose letters and <strong>Space</strong> to confirm.</p>
+    <strong>-</strong>/<strong>=</strong> select 1&times;/2&times;,
+    <strong>Command-F</strong> toggles the performance meter,
+    <strong>Command-S</strong> toggles sound and <strong>Command-Q</strong> quits.
+    For high scores use <strong>A</strong> and <strong>Z</strong> to choose letters
+    and <strong>Space</strong> to confirm.</p>
 </section>
 
 <section class="mac-about">
   <h2>Machine profile</h2>
   <p class="mac-lead">Infinite Mac boots System&nbsp;7.5 on an emulated Quadra
-    650 and mounts the hosted <code>Defender-Mac68K.dsk</code> as a 1.44&nbsp;MB
-    floppy disk. Once the desktop is up, this page drives the emulator's
+    650 and mounts the hosted <code>Defender-1440.img</code> as a 1.44&nbsp;MB raw
+    HFS floppy disk. Once the desktop is up, this page drives the emulator's
     control interface to open the Defender disk window automatically, so its
     icon does not have to be dug out from under the desktop's Sticky Notes. No
     download and no local emulator install is required; the first boot takes a
     while while the runtime and disk chunks download.</p>
   <dl class="mac-facts">
-    <dt>Machine</dt><dd>Macintosh Quadra 650 (Basilisk II), 68040 with FPU</dd>
+    <dt>Machine</dt><dd>Macintosh Quadra 650 (Basilisk II), 68040</dd>
     <dt>System</dt><dd>System 7.5, 640&times;480, 16&nbsp;MB RAM, 256 colours</dd>
-    <dt>Game disk</dt><dd><code>Defender-Mac68K.dsk</code>, a 1.44&nbsp;MB HFS floppy disk image containing <code>Defender</code></dd>
+    <dt>Game disk</dt><dd><code>Defender-1440.img</code>, a 1.44&nbsp;MB raw HFS image containing the V1.1.0 application</dd>
     <dt>Emulator</dt><dd>Infinite Mac (external, WebAssembly)</dd>
   </dl>
   <p class="mac-lead">The emulator is <a href="https://infinitemac.org/">Infinite
     Mac</a>; this page only supplies the HFS floppy image and URL parameters. The
-    disk is fetched from raw.githubusercontent.com for the same repository because
+    image is fetched from raw.githubusercontent.com for the same repository because
     Infinite Mac needs a HEAD with <code>Content-Length</code> plus byte-range
     GETs. The build stamps the repository slug and ref so a fork fetches its own
-    copy. Downloads for real 68040 Macs running System&nbsp;7 are available on the
-    <a href="../">landing page</a>.</p>
+    copy. Downloads for real 68030, 68LC040 and 68040 Macs running System&nbsp;7
+    are available on the <a href="../">landing page</a>: <code>Defender-1440.img</code>
+    for a 1.44&nbsp;MB floppy, the larger <code>Defender.dsk</code> for an
+    emulator, and <code>Defender.bin</code> in MacBinary format.</p>
 </section>
 
 <script>
@@ -214,7 +227,7 @@
       const repo = document.documentElement.dataset.defenderRepo || 'anomixer/defender';
       const ref = document.documentElement.dataset.defenderRef || 'master';
       const version = document.documentElement.dataset.defenderDiskVersion || 'local';
-      const diskUrl = `https://raw.githubusercontent.com/${repo}/${ref}/web/mac68k/Defender-Mac68K.dsk?v=${version}`;
+      const diskUrl = `https://raw.githubusercontent.com/${repo}/${ref}/web/mac68k/Defender-1440.img?v=${version}`;
       const embedUrl = 'https://infinitemac.org/embed?disk=System%207.5'
         + '&disk_url=' + encodeURIComponent(diskUrl)
         + '&ram=16M&screen_scale=1&screen_update_messages=true&screen_update_interval=500';

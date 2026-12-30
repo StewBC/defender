@@ -36,8 +36,9 @@ const amigaOut = join(outDir, "amiga");
 const amigaAdfName = "Defender-Amiga.adf";
 const downloadsOut = join(outDir, "downloads");
 const osxDiskName = "Defender-OSX-10.4-PPC.dmg";
-const mac68kDiskName = "Defender-Mac68K.dsk";
-const mac68kBinName = "Defender-Mac68K.bin";
+const mac68kFloppyName = "Defender-1440.img";
+const mac68kDiskName = "Defender.dsk";
+const mac68kBinName = "Defender.bin";
 const wasmDir = join(repo, "defender-web", "dist");
 const wasmOut = join(outDir, "wasm");
 
@@ -128,22 +129,27 @@ const osxDiskVersion = createHash("sha256")
 copy(osxDiskPath, join(downloadsOut, osxDiskName));
 
 // Classic Macintosh 68K port: an embedded Infinite Mac player page plus the
-// committed 1.44 MB HFS floppy disk image and MacBinary application.  Infinite
-// Mac fetches the disk image from raw.githubusercontent.com; the player page
-// uses the emulator's postMessage control API to open the Defender Finder
-// window automatically after boot.  The image is also offered for download
-// alongside the MacBinary file in downloads/.  One content hash covers the
-// page and both files for cache-busting.
+// committed Defender 1.1.0 artifacts: the raw 1.44 MB HFS floppy image, a
+// larger emulator disk and a MacBinary application. Infinite Mac fetches the
+// 1.44 MB HFS image from raw.githubusercontent.com; the player page uses the
+// emulator's postMessage control API to open the Defender Finder window
+// automatically after boot. All three artifacts are offered for download in
+// downloads/. One content hash covers the page and all three files for
+// cache-busting.
 const mac68kPagePath = requireFile(join(mac68kDir, "index.html"),
   "the Macintosh 68K player page is missing");
+const mac68kFloppyPath = requireFile(join(mac68kDir, mac68kFloppyName),
+  "the Macintosh 68K 1.44 MB HFS floppy image is missing");
 const mac68kDiskPath = requireFile(join(mac68kDir, mac68kDiskName),
-  "the Macintosh 68K disk image is missing");
+  "the Macintosh 68K emulator disk image is missing");
 const mac68kBinPath = requireFile(join(mac68kDir, mac68kBinName),
   "the Macintosh 68K MacBinary file is missing");
+copy(mac68kFloppyPath, join(downloadsOut, mac68kFloppyName));
 copy(mac68kDiskPath, join(downloadsOut, mac68kDiskName));
 copy(mac68kBinPath, join(downloadsOut, mac68kBinName));
 copy(mac68kPagePath, join(mac68kOut, "index.html"));
 const mac68kHash = createHash("sha256");
+mac68kHash.update(readFileSync(mac68kFloppyPath));
 mac68kHash.update(readFileSync(mac68kDiskPath));
 mac68kHash.update(readFileSync(mac68kBinPath));
 mac68kHash.update(readFileSync(mac68kPagePath));
@@ -220,6 +226,8 @@ const landing = readFileSync(join(outDir, "index.html"), "utf8")
     `href="downloads/${osxDiskName}?v=${osxDiskVersion}"`)
   .replace(/href="mac68k\/"/g, `href="mac68k/?v=${mac68kVersion}"`)
   .replace(/href="amiga\/"/g, `href="amiga/?v=${amigaVersion}"`)
+  .replaceAll(`href="downloads/${mac68kFloppyName}"`,
+    `href="downloads/${mac68kFloppyName}?v=${mac68kVersion}"`)
   .replaceAll(`href="downloads/${mac68kDiskName}"`,
     `href="downloads/${mac68kDiskName}?v=${mac68kVersion}"`)
   .replaceAll(`href="downloads/${mac68kBinName}"`,
@@ -254,7 +262,7 @@ const players = {
       url: iigsGameUrl,
       source: "defender-AppleIIgs",
       runtime: "a2gsemu / Apple IIgs (GS² core with ADB SRQ support, ROM 01, 14.3 MHz acceleration)",
-      note: "a2gsemu loads defender800.2mg, the self-booting 800K floppy image from the latest StewBC/defender release; Defender starts automatically and relaunches when the game quits; its GS² core implements the ADB ENABLE/DISABLE SRQ ON DEVICE commands Defender needs",
+      note: "a2gsemu-ia serves /roms/defender800.2mg locally (avoiding GitHub HTTP 429 limits); Defender starts automatically and relaunches when the game quits; its GS² core implements the ADB ENABLE/DISABLE SRQ ON DEVICE commands Defender needs",
     },
     {
       id: "wasm",
@@ -280,17 +288,17 @@ const players = {
       path: "mac68k/",
       kind: "emulated",
       source: "defender-Mac68K",
-      runtime: "Infinite Mac / Basilisk II, Quadra 650 (68040 + FPU), System 7.5, 16 MB RAM, 640x480, 256 colours",
-      note: "Boots System 7.5 with Defender-Mac68K.dsk mounted as a 1.44 MB floppy disk; the page drives Infinite Mac's control API to open the Defender Finder window automatically, so double-click Defender.app and press 1 or 2",
+      runtime: "Infinite Mac / Basilisk II, Quadra 650 (68040), System 7.5, 16 MB RAM, 640x480, 256 colours",
+      note: "Boots System 7.5 with Defender-1440.img mounted as a 1.44 MB floppy disk for the 1.1.0 integer-only 68030/68LC040/68040 application; the page drives Infinite Mac's control API to open the Defender Finder window automatically, so double-click Defender and press 1 or 2",
     },
     {
       id: "mac68k-download",
-      title: "Defender-Mac68K (disk image and MacBinary downloads)",
+      title: "Defender-Mac68K (floppy image, emulator disk and MacBinary downloads)",
       kind: "download",
-      url: `downloads/${mac68kDiskName}?v=${mac68kVersion}`,
+      url: `downloads/${mac68kFloppyName}?v=${mac68kVersion}`,
       source: "defender-Mac68K",
-      runtime: "Native 68K Macintosh port for System 7, 68040 + FPU, 256-colour display (640x400 playfield)",
-      note: "Download Defender.dsk (mount and drag Defender to the Mac disk) or Defender.bin (MacBinary), then launch Defender and press 1 or 2",
+      runtime: "Native 68K Macintosh port V1.1.0 for System 7, 68030/68LC040/68040 without FPU, 256-colour display (640x400 playfield)",
+      note: "Download Defender-1440.img for a 1.44 MB floppy, Defender.dsk for an emulator, or Defender.bin (MacBinary); all contain the same V1.1.0 Defender application",
     },
     {
       id: "archie",
@@ -379,6 +387,6 @@ console.log(`  next/       ${(total(nextOut) / 1048576).toFixed(1)} MiB  (Infini
 console.log(`  mac68k/     ${(total(mac68kOut) / 1048576).toFixed(2)} MiB  (Infinite Mac player page)`);
 console.log(`  archie/     ${(total(archieOut) / 1048576).toFixed(2)} MiB  (Archimedes Live player page + HostFS archive)`);
 console.log(`  amiga/      ${(total(amigaOut) / 1048576).toFixed(2)} MiB  (vAmigaWeb player page + Defender-Amiga.adf)`);
-console.log(`  downloads/  ${(total(downloadsOut) / 1048576).toFixed(1)} MiB  (${osxDiskName}, Mac OS X 10.4 PPC disk image; ${mac68kDiskName} + ${mac68kBinName}, Mac 68K port)`);
+console.log(`  downloads/  ${(total(downloadsOut) / 1048576).toFixed(1)} MiB  (${osxDiskName}, Mac OS X 10.4 PPC disk image; ${mac68kFloppyName} + ${mac68kDiskName} + ${mac68kBinName}, Mac 68K port)`);
 console.log(`  assets/     ${(total(join(outDir, "assets")) / 1048576).toFixed(2)} MiB  (wordmark, title screen, favicons)`);
 console.log(`  index.html + style.css + sw.js + players.json + .nojekyll`);
