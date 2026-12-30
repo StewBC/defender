@@ -28,7 +28,8 @@
       port runs in Archimedes Live, in its own top-level tab, and also ships as
       downloadable RISC OS media for Arculator or real hardware. The signed Cocoa
       and SDL3 apps for modern Macs, plus the PowerPC compatibility disk image for
-      Mac OS X 10.4, are available as downloads.</p>
+      Mac OS X 10.4, are available as downloads. The classic Macintosh build 1.1.0
+      is one integer executable for 68030, 68LC040 and 68040 Macs without an FPU.</p>
     <div class="actions">
       <a class="btn primary" href="wasm/">▶ Play the native WebAssembly port</a>
     </div>
@@ -49,9 +50,10 @@
         Apple IIgs card opens a2gsemu in a new tab with Defender&rsquo;s hosted game
         URL loaded. The NeXTSTEP card opens embedded Infinite Mac with the game disk
         already mounted and a one-click launcher. The Classic Macintosh card opens
-        an embedded Infinite Mac page booting System 7.5 with the native 68K port
-        and its disk mounted, and also offers the HFS disk image or MacBinary file
-        for download. The Commodore Amiga card embeds vAmigaWeb with the
+        an embedded Infinite Mac page booting System 7.5 with the V1.1.0 integer
+        build and its HFS disk mounted; it also offers the raw 1.44 MB floppy
+        image, the larger emulator disk and the MacBinary application. The
+        Commodore Amiga card embeds vAmigaWeb with the
         self-booting <code>Defender-Amiga.adf</code> mounted in DF0 and boots it
         using vAmigaWeb&rsquo;s free AROS replacement ROM. The Acorn Archimedes card
         opens Archimedes Live in a new top-level tab with the HostFS archive and
@@ -76,6 +78,7 @@
           <a class="btn primary" href="wasm/">▶ Play WebAssembly</a>
           <span class="download-spacer" aria-hidden="true"></span>
           <span class="download-spacer" aria-hidden="true"></span>
+          <span class="download-spacer" aria-hidden="true"></span>
         </div>
       </article>
 
@@ -85,14 +88,16 @@
         <p>The native 65816 assembly port with 320&times;200 Super Hi-Res graphics in
           16 colours and Ensoniq sound. The release provides both a bootable
           10&nbsp;MB GS/OS hard disk and a self-booting 800K floppy image whose quit
-          relaunches Defender. The card downloads the 800K .2mg image, and the
-          online a2gsemu Apple IIgs emulator loads that same image in its GS² core
-          (patched with ADB service-request support).</p>
+          relaunches Defender. The card downloads the 800K .2mg image, while the
+          online a2gsemu Apple IIgs emulator loads a local copy of that same image
+          from a2gsemu-ia in its GS² core (patched with ADB service-request support),
+          avoiding GitHub HTTP 429 limits.</p>
         <p class="meta">ROM 01 · 14.3 MHz acceleration · a2gsemu GS² core</p>
         <div class="card-actions">
           <a class="btn primary" href="https://a2gsemu-ia.pages.dev/?game=https%3A%2F%2Fgithub.com%2FStewBC%2Fdefender&amp;lang=en&amp;core=gs2" target="_blank" rel="noopener">▶ Open a2gsemu ↗</a>
           <div class="card-downloads">
             <a class="btn" href="https://github.com/StewBC/defender/releases/latest/download/defender800.2mg">▼ Download 800K .2mg</a>
+            <span class="download-spacer" aria-hidden="true"></span>
             <span class="download-spacer" aria-hidden="true"></span>
           </div>
         </div>
@@ -112,6 +117,7 @@
           <div class="card-downloads">
             <a class="btn" href="next/Defender-NeXT.dsk">▼ Download .dsk</a>
             <span class="download-spacer" aria-hidden="true"></span>
+            <span class="download-spacer" aria-hidden="true"></span>
           </div>
         </div>
       </article>
@@ -120,16 +126,19 @@
         <span class="badge">Classic Macintosh · 68K</span>
         <h3>Defender-Mac68K</h3>
         <p>A native 68K Macintosh port for System 7, derived from the Cocoa and
-          portable C99/SDL3 versions. It renders a 256-colour game with full-color
-          sprites, hue-cycling stars and lettering, and Sound Manager audio. Play it
-          here on an emulated Quadra 650 under System&nbsp;7.5 in Infinite Mac, or
-          download the disk image for a real 68040 Mac with built-in FPU.</p>
+          portable C99/SDL3 versions. Version 1.1.0 is one integer-only 68030 build
+          that runs on 68030, 68LC040 and 68040 Macs with or without an FPU; heavy
+          combat, explosions and the Hall of Fame do less drawing while keeping the
+          30 Hz simulation and 2× display. Play it here on an emulated Quadra 650
+          under System&nbsp;7.5 in Infinite Mac, or download the 1.44 MB floppy
+          image, emulator disk or MacBinary application.</p>
         <p class="meta">Infinite Mac · System 7.5 · 256 colours · 640×400 playfield</p>
         <div class="card-actions">
           <a class="btn primary" href="mac68k/">▶ Play Classic Mac 68K port</a>
           <div class="card-downloads">
-            <a class="btn" href="downloads/Defender-Mac68K.dsk">▼ Download .dsk</a>
-            <a class="btn" href="downloads/Defender-Mac68K.bin">▼ Download .bin</a>
+            <a class="btn" href="downloads/Defender-1440.img">▼ Download 1.44 MB .img</a>
+            <a class="btn" href="downloads/Defender.dsk">▼ Download .dsk</a>
+            <a class="btn" href="downloads/Defender.bin">▼ Download .bin</a>
           </div>
         </div>
       </article>
@@ -239,10 +248,11 @@
           The release includes a bootable 10&nbsp;MB GS/OS hard disk image and a
           self-booting 800K floppy image whose quit relaunches Defender. The
           a2gsemu card opens the emulator&rsquo;s GS² core with the Defender game URL
-          passed to it; a2gsemu loads <code>defender800.2mg</code>, the self-booting
-          800K floppy image, from the latest <code>StewBC/defender</code> release,
-          with ROM 01 and 14.3&nbsp;MHz acceleration for 60&nbsp;fps gameplay. The
-          card&rsquo;s download button points at that same release asset. Defender&rsquo;s keyboard takeover
+          passed to it; a2gsemu-ia serves a local copy of <code>defender800.2mg</code>
+          from its own <code>/roms/</code> directory, with ROM 01 and 14.3&nbsp;MHz
+          acceleration for 60&nbsp;fps gameplay, avoiding GitHub HTTP 429 and
+          bandwidth limits. The card&rsquo;s download button still points at the
+          upstream release asset. Defender&rsquo;s keyboard takeover
           issues Apple Desktop Bus ENABLE/DISABLE SRQ ON DEVICE commands; the GS²
           build hosted by a2gsemu now implements those commands, so the game no
           longer returns immediately to the GS/OS desktop. It is an external link,
@@ -267,24 +277,34 @@
       <div>
         <h3>Classic Macintosh 68K</h3>
         <p><code>defender-Mac68K</code> is a native 68K port for System 7 derived
-          from the Cocoa game and the portable C99/SDL3 core. It uses QuickDraw at
-          256 colours, Sound Manager audio and the full-color sprite sheet, and its
-          larger colour palette and hue-cycling stars and lettering give it the
-          richest color of the builds. Its playfield is rasterized at 320&times;200
-          and presented at double size, 640&times;400, on a 640&times;480 or
+          from the Cocoa game and the portable C99/SDL3 core. Version 1.1.0 is one
+          integer-only 68030 executable that runs on 68030, 68LC040 and 68040 Macs
+          with or without an FPU; it does less drawing during heavy combat,
+          explosions and the Hall of Fame while keeping the 30&nbsp;Hz simulation
+          and the default 2&times; display. It uses QuickDraw at 256 colours, Sound
+          Manager audio (up to four mono channels), the full-colour sprite sheet and
+          hue-cycling stars and lettering. Its playfield is rasterized at
+          320&times;200 and presented at 640&times;400 on a 640&times;480 or
           800&times;600 display; that is lower resolution than the 768&times;480
           WebAssembly framebuffer. The card's player opens embedded Infinite Mac on
           an emulated Quadra 650 with System&nbsp;7.5, 16&nbsp;MB RAM and a
-          256-colour 640&times;480 display; it mounts <code>Defender-Mac68K.dsk</code>
-          from raw.githubusercontent.com as a 1.44&nbsp;MB floppy disk; once
-          System&nbsp;7.5 boots, the page drives Infinite Mac's control API to
-          pop open its Defender Finder window automatically. The page supplies the
-          repository slug, ref and disk hash much like the NeXTSTEP player. The
-          downloads are the committed Retro68 outputs under <code>web/mac68k/</code>:
-          mount <code>Defender.dsk</code> and drag <code>Defender</code> to the Mac
-          disk, or decode <code>Defender.bin</code> with a MacBinary utility, then
-          double-click the app and press <strong>1</strong> or <strong>2</strong>.
-          See the
+          256-colour 640&times;480 display; it mounts <code>Defender-1440.img</code>
+          from raw.githubusercontent.com as a 1.44&nbsp;MB raw HFS floppy image; once
+          System&nbsp;7.5 boots, the page drives Infinite Mac's control API to open
+          its Defender Finder window automatically. The page supplies the repository
+          slug, commit ref and a combined artifact hash much like the NeXTSTEP
+          player. The downloads are the committed 1.1.0 Retro68 outputs under
+          <code>web/mac68k/</code>: write <code>Defender-1440.img</code> to a
+          1.44&nbsp;MB high-density floppy, mount the larger <code>Defender.dsk</code>
+          in an emulator, or decode <code>Defender.bin</code> with a MacBinary
+          utility; each contains the same application. The port requires System 7,
+          a 256-colour display at 640&times;480 or 800&times;600, and 4&nbsp;MiB
+          available for the game; an LC 475 or Centris 650 is recommended, and an
+          LC II can slow substantially in crowded scenes with sound. On a 68030,
+          dismiss the sound tip with <strong>Command-S</strong> to start muted or
+          another key to start with sound; <strong>Command-S</strong> toggles sound
+          during play and <strong>Command-F</strong> toggles the performance meter
+          on either classic Mac processor. See the
           <a href="https://github.com/anomixer/defender/blob/master/defender-Mac68K/README.md">Mac 68K readme</a>
           for controls, keyboard settings and build notes.</p>
       </div>
@@ -357,9 +377,10 @@
           service worker, NeXTSTEP player, Classic Macintosh 68K player, Commodore
           Amiga player and WebAssembly player, stamps the deployed repository slug and
           ref into the NeXTSTEP, Mac 68K and Amiga pages, copies the Mac OS X 10.4
-          disk image and the Classic Macintosh 68K disk image and MacBinary files into
-          <code>downloads/</code>, and hashes the disk images, MacBinary files,
-          player pages, mirrored ADF and WebAssembly player for cache-busting. The disk images and MacBinary
+          disk image and the Classic Macintosh 68K 1.44&nbsp;MB floppy image,
+          emulator disk and MacBinary file into <code>downloads/</code>, and hashes
+          the disk images, MacBinary files, player pages, mirrored ADF and
+          WebAssembly player for cache-busting. The disk images and MacBinary
           files are committed, so the rest of CI needs no native game toolchain; the
           Emscripten SDK is fetched by the build script and cached between runs. The
           NeXTSTEP image can be rebuilt locally from the release archive with
