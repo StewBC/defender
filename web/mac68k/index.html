@@ -151,12 +151,11 @@
   </div>
   <p class="mac-hint"><strong>The Mac is already booting.</strong> Wait for the
     System&nbsp;7.5 desktop; the page then opens the <strong>Defender</strong>
-    floppy window automatically, so just double-click <strong>Defender</strong>
-    inside it. Click the screen once to give the
-    emulator focus and enable audio, then press <strong>1</strong> or
+    floppy window and launches Defender automatically. Click the screen once to
+    give the emulator focus and enable audio, then press <strong>1</strong> or
     <strong>2</strong> during the opening sequence to play.
-    Version 1.1.0 runs on the 68040 emulated here without an FPU and goes
-    straight to the intro; on a 68030 it first shows a sound tip, where
+    Version 1.1.0 is integer-only and needs no FPU on the 68040 emulated here;
+    it goes straight to the intro. On a 68030 it first shows a sound tip, where
     <strong>Command-S</strong> starts muted or another key starts with sound.
     <strong>Command-S</strong> toggles sound during play, and
     <strong>Command-F</strong> toggles the performance meter. If the picture is cut
@@ -198,10 +197,11 @@
   <p class="mac-lead">Infinite Mac boots System&nbsp;7.5 on an emulated Quadra
     650 and mounts the hosted <code>Defender-1440.img</code> as a 1.44&nbsp;MB raw
     HFS floppy disk. Once the desktop is up, this page drives the emulator's
-    control interface to open the Defender disk window automatically, so its
-    icon does not have to be dug out from under the desktop's Sticky Notes. No
-    download and no local emulator install is required; the first boot takes a
-    while while the runtime and disk chunks download.</p>
+    control interface to open the Defender disk window and launch Defender
+    automatically, so its icon does not have to be dug out from under the
+    desktop's Sticky Notes. No download and no local emulator install is
+    required; the first boot takes a while while the runtime and disk chunks
+    download.</p>
   <dl class="mac-facts">
     <dt>Machine</dt><dd>Macintosh Quadra 650 (Basilisk II), 68040</dd>
     <dt>System</dt><dd>System 7.5, 640&times;480, 16&nbsp;MB RAM, 256 colours</dd>
@@ -259,10 +259,11 @@
 
       // Once the runtime is loaded, wait for System 7.5 to reach the desktop,
       // then drive Infinite Mac's postMessage control API to select the
-      // Defender desktop icon (type-selection after Select All) and open its
-      // Finder window.  This matches the TimePilot Mac player's auto-open
-      // behaviour without making the player dig the icon out of Stickies.
-      const openDefenderWindow = async () => {
+      // Defender desktop icon (type-selection after Select All), open its
+      // Finder window, select Defender inside that window and launch the game.
+      // This matches the TimePilot Mac player's auto-open behaviour without
+      // making the player dig the icon out of Stickies.
+      const launchDefender = async () => {
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         const send = event => frame.contentWindow?.postMessage(event, '*');
         const click = async (x, y) => {
@@ -297,6 +298,9 @@
           await typeKey(code);
         }
         await combo('KeyO', 'MetaLeft');
+        await sleep(4000);
+        await combo('KeyA', 'MetaLeft');
+        await combo('KeyO', 'MetaLeft');
       };
 
       window.addEventListener('message', event => {
@@ -306,14 +310,14 @@
           setTimeout(() => {
             if (!autoOpenScheduled) {
               autoOpenScheduled = true;
-              openDefenderWindow();
+              launchDefender();
             }
           }, 60000);
         }
         if (event.data?.type === 'emulator_screen' && !autoOpenScheduled &&
             screenIsDesktop(event.data)) {
           autoOpenScheduled = true;
-          setTimeout(openDefenderWindow, 3000);
+          setTimeout(launchDefender, 3000);
         }
       });
       if (fullTab) fullTab.href = embedUrl;

@@ -132,8 +132,8 @@ copy(osxDiskPath, join(downloadsOut, osxDiskName));
 // committed Defender 1.1.0 artifacts: the raw 1.44 MB HFS floppy image, a
 // larger emulator disk and a MacBinary application. Infinite Mac fetches the
 // 1.44 MB HFS image from raw.githubusercontent.com; the player page uses the
-// emulator's postMessage control API to open the Defender Finder window
-// automatically after boot. All three artifacts are offered for download in
+// emulator's postMessage control API to open the Defender Finder window and
+// launch Defender automatically after boot. All three artifacts are offered for download in
 // downloads/. One content hash covers the page and all three files for
 // cache-busting.
 const mac68kPagePath = requireFile(join(mac68kDir, "index.html"),
@@ -289,7 +289,7 @@ const players = {
       kind: "emulated",
       source: "defender-Mac68K",
       runtime: "Infinite Mac / Basilisk II, Quadra 650 (68040), System 7.5, 16 MB RAM, 640x480, 256 colours",
-      note: "Boots System 7.5 with Defender-1440.img mounted as a 1.44 MB floppy disk for the 1.1.0 integer-only 68030/68LC040/68040 application; the page drives Infinite Mac's control API to open the Defender Finder window automatically, so double-click Defender and press 1 or 2",
+      note: "Boots System 7.5 with Defender-1440.img mounted as a 1.44 MB floppy disk for the 1.1.0 integer-only 68030/68LC040/68040 application; the page drives Infinite Mac's control API to open the Defender Finder window and launch Defender automatically, so press 1 or 2",
     },
     {
       id: "mac68k-download",
