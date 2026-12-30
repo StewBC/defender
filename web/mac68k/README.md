@@ -10,10 +10,11 @@ Defender 1.1.0 artifacts for the native 68K Macintosh port in
   COOP/COEP headers for `/mac68k/` so Infinite Mac gets SharedArrayBuffer and
   its shared-memory input path, and reloads once while the worker activates.
   After the emulator loads and reaches the desktop, the page uses Infinite
-  Mac's `postMessage` control API to select the Defender desktop icon and open
-  its Finder window automatically, so the icon is not left buried among the
-  desktop's sticky notes. The site copies the page to `mac68k/` and stamps the
-  repository slug, commit ref and combined artifact hash into it.
+  Mac's `postMessage` control API to select the Defender desktop icon, open its
+  Finder window, and select and launch Defender automatically, so the icon is
+  not left buried among the desktop's sticky notes. The site copies the page to
+  `mac68k/` and stamps the repository slug, commit ref and combined artifact
+  hash into it.
 
 The three committed artifacts are the same self-contained Defender 1.1.0
 application in different formats:
